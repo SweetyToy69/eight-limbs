@@ -1,0 +1,40 @@
+# Unreal Engine: generated folders
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/Build/
+unreal/Builds/
+unreal/.vs/
+unreal/*.sln
+
+# Unity: generated folders (see also unity/.gitignore)
+unity/Library/
+unity/Temp/
+unity/Logs/
+unity/Obj/
+unity/obj/
+unity/Build/
+unity/build/
+unity/Builds/
+unity/UserSettings/
+unity/.utmp/
+
+# Android Studio
+android-webview/.gradle/
+android-webview/build/
+android-webview/app/build/
+android-webview/local.properties
+android-webview/.idea/
+
+# Build output and signing keys never go in the repo
+*.apk
+*.aab
+*.obb
+*.jks
+*.keystore
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/

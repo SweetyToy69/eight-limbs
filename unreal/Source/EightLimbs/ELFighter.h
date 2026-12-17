@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ELAnim.h"
+#include "ELTypes.h"
+#include "ELFighter.generated.h"
+
+class USkeletalMeshComponent;
+class UProceduralMeshComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class USkeletalMesh;
+
+enum class EAct : uint8 { None, Punch, Kick, Teep, Knee, Elbow };
+
+struct FELAssets
+{
+	USkeletalMesh* Mesh = nullptr;
+	UMaterialInterface* FighterMat = nullptr;
+	UMaterialInterface* SolidMat = nullptr;
+	UAnimSequence* Idle = nullptr;
+	TArray<UAnimSequence*> Walk;
+	TArray<UAnimSequence*> Death;
+};
+
+/** One Muay Thai fighter: Manny's body re-skinned with shorts, gloves, mongkhon and prajioud, plus the fight state. */
+UCLASS()
+class AELFighter : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AELFighter();
+
+	void Init(const FELLook& Look, bool bInPlayer, const FELAssets& Assets);
+
+	/** Builds the target body pose for this frame and hands it to the anim instance. */
+	void UpdatePose(float Clock, float Dt, float AnimRate, const AELFighter* Opp);
+	/** Places the actor from the 2D fight state. */
+	void Place();
+	void ResetState();
+	void SetWet(float W);
+
+	FVector TipLocation(FName Tip) const;
+	FVector HeadLocation() const;
+	/** How far (XY, cm) the body's extremities stick out past +-Lim; subtract it from P to pull the body back in. */
+	FVector2D Overhang(float Lim) const;
+	FVector ChestLocation() const;
+	FVector2D Forward() const { return FVector2D(FMath::Cos(Face), FMath::Sin(Face)); }
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USkeletalMeshComponent> Body;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UProceduralMeshComponent>> Gear;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> GloveL;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> GloveR;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SkinMID;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> GearMIDs;
+
+	// ---- fight state ----
+	bool bPlayer = false;
+	FVector2D P = FVector2D::ZeroVector;     // position on the ring floor, cm
+	FVector2D Knock = FVector2D::ZeroVector; // knockback velocity, cm/s
+	FVector2D Vel = FVector2D::ZeroVector;   // last frame's velocity, cm/s
+	float Face = 0.f;                        // facing angle, radians
+	float Hp = 100.f, Lag = 100.f, St = 100.f;
+	float MT = 0.f, Stun = 0.f, HitT = 0.f, KOT = 0.f, Spd = 0.f;
+	float LastHit = -9.f, LastPunch = -9.f, BufT = 0.f, Dmg = 0.f, HitSide = 1.f;
+	EMove Mv = EMove::None;
+	EAct Buf = EAct::None;
+	bool bDone = false, bBlock = false, bKO = false, bWin = false;
+	int32 HitKind = 0; // 0 head, 1 body, 2 guard
+	int32 Combo = 0, PunchN = 0, Landed = 0, Thrown = 0, Best = 0, KOAnim = 0;
+	bool bMenuPose = false;
+
+private:
+	FTransform RefCS(FName Bone) const;
+	FELBodyPose Guard() const;
+	FELBodyPose Strike(EMove M, float Progress, const FVector& AimHead, const FVector& AimChest) const;
+
+	FELBodyPose Cur;
+	bool bPoseInit = false;
+	float Phase = 0.f;
+};

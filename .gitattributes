@@ -1,0 +1,15 @@
+* text=auto
+
+# Unreal / Unity binary assets: never diff or convert line endings
+*.uasset binary
+*.umap binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.jar binary
+
+# Windows scripts keep CRLF, shell scripts keep LF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+gradlew text eol=lf
