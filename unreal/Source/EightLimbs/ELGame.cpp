@@ -443,7 +443,8 @@ void AELGame::StartRound()
 	Banner(FString::Printf(TEXT("Round %d"), RoundNo));
 	if (MusicAC)
 	{
-		MusicAC->SetPitchMultiplier((130.f + RoundNo * 12.f) / 140.f);
+		// the rock track drives a little harder each round, without changing key noticeably
+		MusicAC->SetPitchMultiplier(1.f + (RoundNo - 1) * .03f);
 		MusicAC->SetVolumeMultiplier(bSound ? .45f : 0.f);
 		if (!MusicAC->IsPlaying()) MusicAC->Play();
 		MusicAC->SetPaused(false);

@@ -9,7 +9,7 @@ A Muay Thai fighting game: three rounds against a CPU opponent with jab, cross, 
 | [`web/`](web) | The original Three.js browser game, in a single file. | Open `web/index.html` in a browser |
 | [`android-webview/`](android-webview) | Android app that wraps the web game. | Android Studio → Open → `android-webview/` |
 
-Ready-to-install APKs are attached to this repository's **Releases** rather than stored in the code.
+Ready-to-install APKs are attached to this repository's **Releases** rather than stored in the code. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Building the Unreal APK
 

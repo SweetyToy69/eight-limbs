@@ -354,56 +354,158 @@ def crowd():
 
 
 def music():
-    spb = 60.0 / 140.0 / 2.0
-    steps = 64
-    ln = int(steps * spb * SR)
-    d = [0.0] * ln
-    scale = [392, 440, 494, 587, 659, 784, 880, 988]
-    ni = 3
-    r = random.Random(21)
+    """An original rock loop: 16 bars at 150 BPM in E minor. Eight bars of a palm-muted riff, then an
+    open-chord chorus with a lead melody, over bass and a full drum kit. It loops seamlessly (note
+    tails wrap round to the start)."""
+    beat = 60.0 / 150.0
+    bars = 16
+    ln = int(bars * 4 * beat * SR)
+    drums, gtr, bass, lead = [0.0] * ln, [0.0] * ln, [0.0] * ln, [0.0] * ln
+    r = random.Random(150)
+    at = lambda b: int(b * beat * SR)  # sample index of a beat
 
-    def add_noise(start, dur, hp, gain):
+    def blep(t, dt):
+        # PolyBLEP correction, to keep the sawtooth from aliasing
+        if t < dt:
+            t /= dt
+            return t + t - t * t - 1.0
+        if t > 1.0 - dt:
+            t = (t - 1.0) / dt
+            return t * t + t + t + 1.0
+        return 0.0
+
+    def kick(b, g=.9):
+        ph = 0.0
+        for i in range(int(.3 * SR)):
+            t = i / SR
+            ph += 2 * math.pi * (45.0 + 95.0 * math.exp(-t * 30.0)) / SR
+            drums[(at(b) + i) % ln] += (math.sin(ph) * math.exp(-t * 9.0) + (noise() * .3 if t < .004 else 0.0)) * g
+
+    def snare(b, g=.55):
         f = Svf()
-        for i in range(int(dur * SR)):
-            _, _, hi = f.step(noise(), hp, 1.0)
-            d[(start + i) % ln] += hi * gain * math.exp(-(i / SR) / (dur * .35))
-
-    def add_drum(start, dur, f0, f1, gain):
         ph = 0.0
-        for i in range(int(dur * SR)):
+        for i in range(int(.25 * SR)):
             t = i / SR
-            ph += 2 * math.pi * f0 * math.pow(f1 / f0, t / dur) / SR
-            d[(start + i) % ln] += math.sin(ph) * gain * math.exp(-t / (dur * .3))
+            _, _, hi = f.step(noise(), 1800.0, 1.0)
+            ph += 2 * math.pi * 185.0 / SR
+            drums[(at(b) + i) % ln] += (hi * .8 * math.exp(-t * 16.0) + math.sin(ph) * .6 * math.exp(-t * 30.0)) * g
 
-    def add_pi(start, dur, freq):
-        ph = 0.0
+    def hat(b, g=.12, dur=.05):
+        f = Svf()
+        for i in range(int(dur * 4 * SR)):
+            t = i / SR
+            _, _, hi = f.step(noise(), 7500.0, .8)
+            drums[(at(b) + i) % ln] += hi * g * math.exp(-t / dur)
+
+    def crash(b, g=.22):
+        f = Svf()
+        for i in range(int(1.6 * SR)):
+            t = i / SR
+            _, _, hi = f.step(noise(), 4200.0, .6)
+            drums[(at(b) + i) % ln] += hi * g * math.exp(-t * 2.2) * min(1.0, t * 300.0)
+
+    def saw_voice(buf, b, dur, freqs, gain, drive, cutoff, decay, release=.04):
+        """Detuned sawtooths through a tanh overdrive and a two-pole low-pass: a distorted guitar."""
+        phs = [r.random() for _ in freqs]
+        lp1 = lp2 = 0.0
+        a = 1.0 - math.exp(-2 * math.pi * cutoff / SR)
+        n = int((dur + release) * SR)
+        for i in range(n):
+            t = i / SR
+            x = 0.0
+            for k, fq in enumerate(freqs):
+                dt = fq / SR
+                phs[k] += dt
+                if phs[k] >= 1.0:
+                    phs[k] -= 1.0
+                x += 2.0 * phs[k] - 1.0 - blep(phs[k], dt)
+            x = math.tanh(x * drive / len(freqs))
+            lp1 += (x - lp1) * a
+            lp2 += (lp1 - lp2) * a
+            env = min(1.0, t * 500.0) * math.exp(-t * decay)
+            if t > dur:
+                env *= max(0.0, 1.0 - (t - dur) / release)
+            buf[(at(b) + i) % ln] += lp2 * gain * env
+
+    def power(root):
+        # root, fifth and octave, each doubled slightly out of tune
+        out = []
+        for m in (1.0, 1.4983, 2.0):
+            out += [root * m * .997, root * m * 1.003]
+        return out
+
+    E2, G2, A2, B2, C3, D3 = 82.41, 98.0, 110.0, 123.47, 130.81, 146.83
+
+    # ---- verse riff (bars 0-7): palm-muted eighths with an open hit on each bar
+    verse = [E2, E2, C3, D3, E2, E2, (G2, A2), B2]
+    for bar, ch in enumerate(verse):
+        b0 = bar * 4
+        roots = ch if isinstance(ch, tuple) else (ch, ch)
+        for e in range(8):
+            root = roots[e // 4]
+            bb = b0 + e * .5
+            if e in (0, 4) and (e == 0 or roots[0] != roots[1]):
+                saw_voice(gtr, bb, beat * .9, power(root), .32, 7.0, 2600.0, 2.0)
+            elif e not in (5,):
+                saw_voice(gtr, bb, beat * .3, power(root)[:4], .3, 6.0, 900.0, 14.0, .02)
+            saw_voice(bass, bb, beat * .45, [root / 2.0, root / 2.0 * 1.002], .42, 1.6, 420.0, 3.0, .03)
+
+    # ---- chorus (bars 8-15): ringing power chords
+    chorus = [E2, C3, G2, D3, E2, C3, A2, B2]
+    for k, root in enumerate(chorus):
+        b0 = (8 + k) * 4
+        saw_voice(gtr, b0, beat * 2.4, power(root), .34, 8.0, 3200.0, .7)
+        saw_voice(gtr, b0 + 2.5, beat * 1.4, power(root), .3, 8.0, 3200.0, 1.0)
+        for e in range(8):
+            saw_voice(bass, b0 + e * .5, beat * .45, [root / 2.0, root / 2.0 * 1.002], .42, 1.6, 420.0, 3.0, .03)
+
+    # lead melody over the chorus (E minor pentatonic), as (beat, length in beats, frequency)
+    E4, G4, A4, B4, D5, E5 = 329.63, 392.0, 440.0, 493.88, 587.33, 659.26
+    mel = [(0, 2, B4), (2, 1, A4), (3, 1, G4), (4, 3, E4), (7, 1, G4), (8, 2, D5), (10, 1, B4), (11, 1, A4),
+           (12, 4, A4), (16, 2, B4), (18, 1, D5), (19, 1, E5), (20, 2, E5), (22, 1, D5), (23, 1, B4),
+           (24, 2, A4), (26, 1, G4), (27, 1, A4), (28, 4, B4)]
+    for bt, lb, fq in mel:
+        start = 32 + bt
+        n = int((lb * beat + .05) * SR)
+        ph = [r.random(), r.random()]
         lp = 0.0
-        a = 1.0 - math.exp(-2 * math.pi * 1700.0 / SR)
-        for i in range(int(dur * SR)):
+        a = 1.0 - math.exp(-2 * math.pi * 2400.0 / SR)
+        for i in range(n):
             t = i / SR
-            f = freq * ((.97 + .03 * t / .05) if t < .05 else 1.0) * (1.0 + .012 * math.sin(2 * math.pi * 6.0 * t))
-            ph += f / SR
-            saw = 2.0 * (ph - math.floor(ph)) - 1.0
-            lp += (saw - lp) * a
-            env = t / .03 if t < .03 else (max(0.0, 1.0 - (t - dur * .7) / (dur * .3)) if t > dur * .7 else 1.0)
-            d[(start + i) % ln] += lp * .055 * 2.2 * env
+            vib = 1.0 + .006 * math.sin(2 * math.pi * 5.5 * t) * min(1.0, t * 3.0)
+            x = 0.0
+            for k, det in enumerate((.998, 1.002)):
+                dt = fq * det * vib / SR
+                ph[k] = (ph[k] + dt) % 1.0
+                x += 2.0 * ph[k] - 1.0 - blep(ph[k], dt)
+            x = math.tanh(x * 3.0)
+            lp += (x - lp) * a
+            env = min(1.0, t * 200.0) * (1.0 - max(0.0, (t - lb * beat) / .05)) * (.85 + .15 * math.exp(-t * 4.0))
+            lead[(at(start) + i) % ln] += lp * .2 * env
 
-    for st in range(steps):
-        s = st % 16
-        start = int(st * spb * SR)
-        if s % 4 == 0:
-            add_noise(start, .28, 5200.0, .1)
-        elif s % 4 == 2:
-            add_noise(start, .05, 7000.0, .06)
-        if s in (0, 6, 10):
-            add_drum(start, .18, 95.0, 58.0, .45)
-        elif s in (3, 11, 14):
-            add_drum(start, .1, 190.0, 150.0, .25)
-        if s % 2 == 0 or r.random() < .35:
-            ni = max(0, min(len(scale) - 1, ni + r.randrange(5) - 2))
-            if r.random() < .85:
-                add_pi(start, spb * (1.0 if s % 2 == 1 else 1.9), scale[ni])
-    return norm(d)
+    # ---- drums
+    for bar in range(bars):
+        b0 = bar * 4
+        chorus_bar = bar >= 8
+        if bar in (0, 8) or (chorus_bar and bar % 2 == 0):
+            crash(b0)
+        for k in (0, 2, 2.5) if not chorus_bar else (0, 1.5, 2, 2.5):
+            kick(b0 + k)
+        if bar == 15:
+            # fill into the loop: snare sixteenths on the last beat
+            snare(b0 + 1)
+            snare(b0 + 2)
+            for k in range(4):
+                snare(b0 + 3 + k * .25, .3 + .1 * k)
+        else:
+            snare(b0 + 1)
+            snare(b0 + 3)
+            for e in range(8):
+                hat(b0 + e * .5, .14 if e % 2 == 0 else .09, .07 if chorus_bar else .04)
+
+    mix = [drums[i] * .75 + gtr[i] * .55 + bass[i] * .6 + lead[i] * .8 for i in range(ln)]
+    peak = max(1e-6, max(abs(x) for x in mix))
+    return [math.tanh(x / peak * 1.3) * .9 for x in mix]
 
 
 def write_wav(path, data):
