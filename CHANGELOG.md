@@ -2,6 +2,19 @@
 
 Each version's APKs are on the repository's **Releases** page.
 
+## 1.4 (2026-12-18)
+
+Unreal (`EightLimbs-Unreal-v1.4-arm64.apk`) and WebView (`EightLimbs-WebView-v1.4.apk`) versions.
+
+- **New logo:** a gold figure "8" whose top loop is a braided mongkhon (the Muay Thai headband) with its tail, on a deep red badge. An "EIGHT LIMBS" wordmark sits beside it, with "MUAY THAI" in English and Thai underneath. The source is `logo/icon.svg`; the PNGs in `logo/` are rendered from it.
+- **App icons:** both Android apps use the new logo.
+  - Unreal: round icons at every screen density, in `unreal/Build/Android/res`.
+  - WebView: an adaptive icon, plus a one-colour version for Android's themed icons.
+  - Unity: the build settings use it too (`Assets/Art/Icon.png`). No Unity APK was built.
+- **Menus:** the logo appears beside the title in the Unreal and web menus, and is the web game's browser tab icon.
+- The README shows the logo.
+- Version 1.4 (version code 14) for the Unreal and WebView apps, and in the Unity build settings. It installs over every earlier version.
+
 ## 1.3 (2026-12-18)
 
 WebView version (`EightLimbs-WebView-v1.3.apk`), plus the Unity code.

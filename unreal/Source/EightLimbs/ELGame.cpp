@@ -80,6 +80,8 @@ void AELGame::LoadAssets()
 	for (const TCHAR* S : Snd)
 		Sounds.Add(Load<USoundBase>(*FString::Printf(TEXT("/Game/Audio/%s.%s"), S, S)));
 
+	TLogo = Load<UTexture2D>(TEXT("/Game/EL/T_Logo.T_Logo"));
+
 	const FString FontDir = FPaths::ProjectContentDir() / TEXT("Fonts");
 	// Canvas text only renders through a UFont object, so wrap each TTF in a transient runtime-cached UFont.
 	auto MakeFont = [&](const TCHAR* Name, const TCHAR* File)
@@ -935,8 +937,15 @@ void AELGame::DrawMenu()
 	else Img(0, 0, FMath::Min(VW * .72f, 640.f), VH, TFadeH, FLinearColor::White);
 	const float X = 24.f, PW = FMath::Min(420.f, VW - X - 24.f);
 	float Y = bPort ? VH * .3f : 18.f;
-	Text(TEXT("Fight night at the stadium"), false, 15.f, X, Y, PW, 0, EL::Hex(0xff7565), 1.f); Y += 22.f;
-	Text(TEXT("Eight Limbs"), true, 58.f, X, Y - 6.f, PW, 0, Gold, 4.f, EL::Hex(0x5a0810)); Y += 70.f;
+	// the logo badge sits to the left of the tag line and title
+	const float LX = TLogo ? X + 76.f : X;
+	if (TLogo)
+	{
+		Img(X + 2.f, Y + 8.f, 64.f, 64.f, TRound, FLinearColor(0.f, 0.f, 0.f, .35f));
+		Img(X, Y + 4.f, 64.f, 64.f, TLogo, FLinearColor::White);
+	}
+	Text(TEXT("Fight night at the stadium"), false, 15.f, LX, Y, PW, 0, EL::Hex(0xff7565), 1.f); Y += 22.f;
+	Text(TEXT("Eight Limbs"), true, 58.f, LX, Y - 6.f, PW, 0, Gold, 4.f, EL::Hex(0x5a0810)); Y += 70.f;
 	Y = TextWrap(TEXT("3D Muay Thai. Punch, kick, knee and elbow your way through three rounds against the blue corner."), false, 14.5f, X, Y, PW, 0, EL::Hex(0xeadcc8), 19.f) + 12.f;
 	Text(TEXT("Opponent"), false, 13.f, X, Y, PW, 0, Muted, 0.f); Y += 18.f;
 	const float BW = (PW - 12.f) / 3.f;

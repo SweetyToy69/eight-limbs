@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Eight Limbs: Muay Thai Fight</title>
+<link rel="icon" id="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22 width=%22512%22 height=%22512%22%3E%3Cdefs%3E%3CradialGradient id=%22bg%22 cx=%2250%25%22 cy=%2234%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23c41a30%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%238a0d1d%22/%3E%3Cstop offset=%221%22 stop-color=%22%234a050e%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22gold%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffe6a0%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23f4b52a%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c27a10%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gold2%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd76a%22/%3E%3Cstop offset=%221%22 stop-color=%22%23d98d12%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 fill=%22url(%23bg)%22/%3E%3Ccircle cx=%22256%22 cy=%22262%22 r=%22196%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-opacity=%22.08%22 stroke-width=%2210%22/%3E%3Cg id=%22art%22 transform=%22translate(256 262) scale(.9) translate(-293 -245)%22%3E%3Cg transform=%22translate(6 10)%22 fill=%22none%22 stroke=%22%232a0207%22 stroke-opacity=%22.45%22%3E%3Ccircle cx=%22256%22 cy=%22330%22 r=%2288%22 stroke-width=%2240%22/%3E%3Ccircle cx=%22256%22 cy=%22168%22 r=%2270%22 stroke-width=%2234%22/%3E%3Cpath d=%22M300 104 C 330 62, 382 52, 420 70%22 stroke-width=%2220%22 stroke-linecap=%22round%22/%3E%3C/g%3E%3Ccircle cx=%22256%22 cy=%22330%22 r=%2288%22 fill=%22none%22 stroke=%22url(%23gold)%22 stroke-width=%2240%22/%3E%3Ccircle cx=%22256%22 cy=%22330%22 r=%2288%22 fill=%22none%22 stroke=%22%23fff3c4%22 stroke-opacity=%22.55%22 stroke-width=%225%22 stroke-dasharray=%22120 433%22 stroke-dashoffset=%22330%22/%3E%3Ccircle cx=%22256%22 cy=%22168%22 r=%2270%22 fill=%22none%22 stroke=%22url(%23gold2)%22 stroke-width=%2234%22/%3E%3Ccircle cx=%22256%22 cy=%22168%22 r=%2270%22 fill=%22none%22 stroke=%22%23a4620a%22 stroke-opacity=%22.55%22 stroke-width=%2234%22 stroke-dasharray=%227 11%22/%3E%3Ccircle cx=%22256%22 cy=%22168%22 r=%2270%22 fill=%22none%22 stroke=%22%23a4620a%22 stroke-opacity=%22.7%22 stroke-width=%222.5%22/%3E%3Cpath d=%22M300 104 C 330 62, 382 52, 420 70%22 fill=%22none%22 stroke=%22url(%23gold2)%22 stroke-width=%2220%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M300 104 C 330 62, 382 52, 420 70%22 fill=%22none%22 stroke=%22%23a4620a%22 stroke-opacity=%22.55%22 stroke-width=%2220%22 stroke-dasharray=%226 9%22/%3E%3Ccircle cx=%22424%22 cy=%2272%22 r=%2214%22 fill=%22url(%23gold2)%22/%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:search" content="A 3D Muay Thai fighting game playable on Android phones and desktop browsers. You fight a computer opponent over three rounds in a lit stadium ring using a touch joystick and buttons for punches, kicks, teeps, knees, elbows and blocking. Kickboxing arcade fighter with health and stamina bars, round timer, knockouts and three difficulty levels.">
 <meta name="theme-color" content="#0e0907">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,6 +73,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (max-height:520px){.panel{gap:8px;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}h1{font-size:44px}.sub{display:none}.seg button{min-height:42px}.go{min-height:50px;font-size:22px}.card{padding:14px 18px;gap:8px}.card h2{font-size:38px}}
 .port #menu{align-items:flex-end;background:linear-gradient(0deg,rgba(14,9,7,.96),rgba(14,9,7,.85) 55%,rgba(14,9,7,0) 88%)}
 .port .panel{width:100%;max-height:72%;justify-content:flex-end}
+.logo{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.45)}@media (max-height:520px){.logo{width:56px;height:56px;border-radius:14px}}
 .tag{margin:0;color:#ff7565;font-weight:700}
 h1{margin:0;font:400 clamp(46px,8vw,72px)/1.02 Anton,Impact,sans-serif;color:var(--gold);text-shadow:0 4px 0 #5a0810}
 .sub{margin:0;color:#eadcc8;max-width:36ch}
@@ -134,6 +136,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
 
 <div id="menu" class="ov">
   <div class="panel">
+    <img class="logo" alt="" width="84" height="84">
     <p class="tag">Fight night at the stadium</p>
     <h1>Eight Limbs</h1>
     <p class="sub">3D Muay Thai. Punch, kick, knee and elbow your way through three rounds against the blue corner.</p>
@@ -186,6 +189,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
 <script>
 {
 const $=i=>document.getElementById(i);
+document.querySelector('.logo').src=$('icon').href; // the menu shows the same emblem as the favicon
 const T=window.THREE;
 if(!T){$('go').textContent='3D engine failed to load. Check your connection and reload.';}
 else{

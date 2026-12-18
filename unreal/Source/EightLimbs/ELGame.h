@@ -45,6 +45,7 @@ public:
 	UPROPERTY() TObjectPtr<UAudioComponent> CrowdAC;
 	UPROPERTY() TObjectPtr<UAudioComponent> MusicAC;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Sounds;
+	UPROPERTY() TObjectPtr<UTexture2D> TLogo; // the game's logo badge, shown on the menu
 	UPROPERTY() TArray<TObjectPtr<UObject>> Keep;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> UiTex;
 

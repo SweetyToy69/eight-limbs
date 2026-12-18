@@ -547,6 +547,28 @@ def make_sounds():
 
 # ---------------------------------------------------------------- level
 
+def make_logo():
+    """Imports the game's logo badge (logo/badge-256.png in the repository) as /Game/EL/T_Logo for the menu."""
+    src = os.path.abspath(os.path.join(unreal.Paths.project_dir(), '..', 'logo', 'badge-256.png'))
+    t = unreal.AssetImportTask()
+    t.set_editor_property('filename', src)
+    t.set_editor_property('destination_path', '/Game/EL')
+    t.set_editor_property('destination_name', 'T_Logo')
+    t.set_editor_property('automated', True)
+    t.set_editor_property('replace_existing', True)
+    t.set_editor_property('save', False)
+    AT.import_asset_tasks([t])
+    tex = unreal.load_asset('/Game/EL/T_Logo')
+    if tex is None:
+        raise RuntimeError('logo import failed: ' + src)
+    tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_EDITOR_ICON)
+    tex.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    tex.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI)
+    tex.set_editor_property('srgb', True)
+    EAL.save_loaded_asset(tex)
+    log('texture T_Logo')
+
+
 def make_level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     path = '/Game/Maps/Arena'
@@ -563,5 +585,6 @@ for fn in (make_solid, make_unlit, make_add, make_fighter):
     EAL.save_loaded_asset(mat)
     log('material ' + mat.get_name())
 make_sounds()
+make_logo()
 make_level()
 log('DONE')

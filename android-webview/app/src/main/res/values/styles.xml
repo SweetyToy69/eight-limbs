@@ -6,5 +6,5 @@
         <item name="android:navigationBarColor">@color/bg</item>
     </style>
     <color name="bg">#0E0907</color>
-    <color name="icon_bg">#C8102E</color>
+    <color name="icon_bg">#9A1022</color>
 </resources>

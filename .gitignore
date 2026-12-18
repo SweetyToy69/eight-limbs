@@ -3,7 +3,11 @@ unreal/Binaries/
 unreal/Intermediate/
 unreal/Saved/
 unreal/DerivedDataCache/
-unreal/Build/
+# Build/ is generated, except the Android app icons in Build/Android/res
+unreal/Build/*
+!unreal/Build/Android/
+unreal/Build/Android/*
+!unreal/Build/Android/res/
 unreal/Builds/
 unreal/.vs/
 unreal/*.sln

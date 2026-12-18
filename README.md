@@ -1,3 +1,5 @@
+<p align="center"><img src="logo/logo-dark.png" alt="Eight Limbs: Muay Thai" width="640"></p>
+
 # Eight Limbs: 3D Muay Thai for Android
 
 A Muay Thai fighting game: three rounds against a CPU opponent with jab, cross, kick, teep, knee, elbow and block, on a touch joystick and buttons. It was built four times, each version more realistic than the last.
@@ -8,6 +10,7 @@ A Muay Thai fighting game: three rounds against a CPU opponent with jab, cross, 
 | [`unity/`](unity) | Unity 6 port; the fighters are built from code. | Unity Hub → Add → `unity/` |
 | [`web/`](web) | The original Three.js browser game, in a single file. | Open `web/index.html` in a browser |
 | [`android-webview/`](android-webview) | Android app that wraps the web game. | Android Studio → Open → `android-webview/` |
+| [`logo/`](logo) | The game's logo: `icon.svg` is the source; the PNGs are rendered from it. | Any image viewer |
 
 Ready-to-install APKs are attached to this repository's **Releases** rather than stored in the code. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
