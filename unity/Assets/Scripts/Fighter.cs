@@ -64,6 +64,8 @@ namespace EightLimbs
                 pose = Pose.Make(Pose.RSX, -1.62, Pose.RSZ, .05, Pose.RE, -.05, Pose.TY, .5, Pose.TX, .2, Pose.TURN, .05, Pose.LSX, -1.15, Pose.LE, -2.25, Pose.RHX, .4, Pose.RK, .12, Pose.FWD, .1) },
             ["kick"] = new Move { name = "kick", d = .78f, h = .36f, r = 1.75f, dmg = 13, c = 15, stun = .45f, push = .35f, lunge = .1f, head = false, tip = "rs",
                 pose = Pose.Make(Pose.TURN, 1, Pose.TY, .25, Pose.TZ, -.45, Pose.TX, -.12, Pose.HX, 0, Pose.RHX, -.25, Pose.RHZ, -1.35, Pose.RK, .12, Pose.LHX, 0, Pose.LK, .12, Pose.LHZ, .1, Pose.RSX, .5, Pose.RSZ, -.2, Pose.RE, -.3, Pose.LSX, -1.2, Pose.LE, -2.3, Pose.BY, .03) },
+            ["kickl"] = new Move { name = "kickl", d = .6f, h = .27f, r = 1.65f, dmg = 9, c = 10, stun = .34f, push = .24f, lunge = .12f, head = false, tip = "ls",
+                pose = Pose.Make(Pose.TURN, -1, Pose.TY, -.25, Pose.TZ, .45, Pose.TX, -.12, Pose.HX, 0, Pose.LHX, -.25, Pose.LHZ, 1.35, Pose.LK, .12, Pose.RHX, 0, Pose.RK, .12, Pose.RHZ, -.1, Pose.LSX, .5, Pose.LSZ, .2, Pose.LE, -.3, Pose.RSX, -1.2, Pose.RE, -2.3, Pose.BY, .03) },
             ["teep"] = new Move { name = "teep", d = .62f, h = .27f, r = 1.8f, dmg = 5, c = 9, stun = .3f, push = 1.6f, lunge = 0, head = false, tip = "lf",
                 pose = Pose.Make(Pose.LHX, -1.5, Pose.LK, .2, Pose.LHZ, 0, Pose.TX, -.28, Pose.HX, .1, Pose.RHX, .15, Pose.RK, .28, Pose.LSX, -1, Pose.LE, -2.2, Pose.RSX, -.7, Pose.RE, -2.4, Pose.TY, -.15, Pose.FWD, -.05, Pose.BY, 0) },
             ["knee"] = new Move { name = "knee", d = .58f, h = .26f, r = 1.15f, dmg = 11, c = 12, stun = .4f, push = .3f, lunge = .25f, head = false, tip = "rk",

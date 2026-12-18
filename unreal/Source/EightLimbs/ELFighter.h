@@ -12,7 +12,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USkeletalMesh;
 
-enum class EAct : uint8 { None, Punch, Kick, Teep, Knee, Elbow };
+enum class EAct : uint8 { None, Punch, Kick, Teep, Knee, Elbow, KickL };
 
 struct FELAssets
 {
@@ -88,6 +88,8 @@ public:
 
 private:
 	FTransform RefCS(FName Bone) const;
+	/** Nose, brow ridge, eyes, eyelids, ears and lips on Manny's smooth head. */
+	void BuildFace(const FELLook& L, const FELAssets& A);
 	FELBodyPose Guard() const;
 	FELBodyPose Strike(EMove M, float Progress, const FVector& AimHead, const FVector& AimChest) const;
 

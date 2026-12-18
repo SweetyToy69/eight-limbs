@@ -112,9 +112,72 @@ def make_add():
 
 FIGHTER_CODE = r'''
 // P: Manny's reference-pose position in cm (+Y forward, +X the fighter's left, +Z up).
+// The face features (ELFighter BuildFace) use this material too, built in the same space.
 float ax = abs(P.x);
-float3 c = Skin.rgb;
-float rough = lerp(0.52, 0.26, Wet);
+// value noise at three scales: blotchy tone, fine tone, pores
+float n[3];
+for (int s = 0; s < 3; s++)
+{
+    float sc = s == 0 ? 0.3 : (s == 1 ? 1.4 : 6.5);
+    float3 q = P * sc + s * 17.0;
+    float3 i0 = floor(q), f = frac(q);
+    f = f * f * (3.0 - 2.0 * f);
+    float v = 0.0;
+    for (int k = 0; k < 8; k++)
+    {
+        float3 o = float3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        float3 h3 = frac((i0 + o) * 0.1031);
+        h3 += dot(h3, h3.zyx + 31.32);
+        float h = frac((h3.x + h3.y) * h3.z);
+        float3 w = lerp(1.0 - f, f, o);
+        v += h * w.x * w.y * w.z;
+    }
+    n[s] = v;
+}
+float3 c = Skin.rgb * (1.0 + (n[0] - 0.5) * 0.10 + (n[1] - 0.5) * 0.05);
+float rough = lerp(0.55, 0.32, Wet * (0.6 + 0.8 * n[1])) + (n[2] - 0.5) * 0.12;
+float face = saturate((P.y - 4.0) / 2.0) * saturate((P.z - 152.0) / 1.0) * saturate((176.0 - P.z) / 1.0);
+// warmer, redder skin where blood is close to the surface
+float ear = saturate((ax - 7.6) / 0.6) * saturate((P.z - 159.5) / 1.0) * saturate((169.5 - P.z) / 1.0);
+float cheek = face * saturate((3.6 - length(float2(ax - 4.8, P.z - 163.3))) / 2.6);
+float nose = saturate((1.9 - ax) / 0.6) * saturate((P.z - 160.8) / 0.6) * saturate((166.5 - P.z) / 1.5) * saturate((P.y - 14.0) / 0.6);
+c *= lerp(float3(1, 1, 1), float3(1.07, 0.9, 0.86), saturate(ear + cheek * 0.8 + nose));
+// eye sockets a little darker, an upper lash line along the lid opening (ELHead), nostrils
+float sock = face * saturate((2.7 - length(float2(ax - 3.3, (P.z - 167.6) * 1.2))) / 1.3);
+c *= lerp(float3(1, 1, 1), float3(0.86, 0.8, 0.8), sock);
+float eu = (ax - 3.3) / 1.35;
+float ez = P.z - 167.55 - 0.1 * eu;
+float ev = ez > 0.0 ? ez / 0.62 : ez / 0.46;
+float er = sqrt(eu * eu + ev * ev);
+float lt = (er - 0.97) / 0.07;
+float lash = exp(-lt * lt) * saturate(ev * 3.0 + 0.4) * saturate((P.y - 8.0) / 1.0);
+c = lerp(c, Hair.rgb * 0.7, lash * 0.5);
+float nx = (ax - 0.7) / 0.28, nz = (P.z - 161.75) / 0.22;
+float nost = exp(-nx * nx - nz * nz) * saturate((P.y - 12.5) / 0.5);
+c *= 1.0 - 0.35 * nost;
+// lips and the line of the mouth
+float lips = saturate((2.3 - ax) / 0.6) * saturate((P.z - 157.4) / 0.35) * saturate((159.6 - P.z) / 0.35) * saturate((P.y - 12.0) / 0.6);
+c = lerp(c, c * float3(0.82, 0.56, 0.52), lips);
+float mouth = saturate(1.0 - abs(P.z - 158.55) / 0.16) * saturate((2.3 - ax) / 0.4) * saturate((P.y - 12.5) / 0.4);
+c *= 1.0 - 0.55 * mouth;
+rough = lerp(rough, 0.38, lips);
+// stubble on the jaw, chin and upper lip
+float top = 161.0 - saturate((ax - 3.0) / 3.0) * 2.2;
+float beard = saturate((top - P.z) / 1.0) * saturate((P.z - 152.0) / 1.5) * saturate((P.y - 1.0) / 2.0) * saturate((9.5 - ax) / 1.0) * (1.0 - lips);
+c = lerp(c, c * float3(0.45, 0.45, 0.5) + Hair.rgb * 0.15, beard * (0.4 + 0.4 * n[2]));
+// eyebrows: thick at the inner end, arched, thinning outwards
+float bt = lerp(0.55, 0.25, saturate((ax - 1.2) / 4.8));
+float ba = (ax - 4.0) / 2.8;
+float bz = 170.45 + 0.45 * (1.0 - ba * ba);
+float brow = saturate((bt - abs(P.z - bz)) / 0.12) * saturate((ax - 1.1) / 0.4) * saturate((6.3 - ax) / 0.5) * saturate((P.y - 8.0) / 1.0);
+c = lerp(c, Hair.rgb * (0.8 + 0.5 * n[2]), brow * (0.75 + 0.25 * n[2]));
+// nipples and navel
+float areola = saturate((1.5 - length(float2(ax - 9.5, P.z - 129.5))) / 0.35) * saturate((P.y - 8.0) / 1.0);
+c = lerp(c, c * float3(0.6, 0.44, 0.4), areola);
+float navel = saturate((0.75 - length(float2(P.x, (P.z - 111.5) * 0.7))) / 0.3) * saturate((P.y - 8.0) / 1.0);
+c *= 1.0 - 0.5 * navel;
+// T-zone and forehead pick up a little more shine
+rough -= 0.06 * face * saturate((P.z - 160.0) / 3.0) * saturate((2.5 - ax) / 2.0);
 // Muay Thai shorts: mid-thigh to the waist, with a trim hem and a wide waistband.
 float legs = saturate((26.0 - ax) / 1.5);
 float shorts = saturate((P.z - 67.0) / 1.2) * saturate((107.0 - P.z) / 1.2) * legs;
@@ -137,10 +200,10 @@ rough = lerp(rough, 0.4, glove);
 float ank = saturate((P.z - 4.5) / 1.0) * saturate((19.0 - P.z) / 1.0) * saturate((6.0 - P.y) / 1.5);
 c = lerp(c, Ankle.rgb, ank);
 rough = lerp(rough, 0.8, ank);
-// close-cropped hair: hairline slopes from the brow down to the nape
-float hl = 174.5 - (8.0 - P.y) * 0.95;
+// close-cropped hair: hairline slopes from the brow down to the nape, ragged with the hair grain
+float hl = 174.5 - (8.0 - P.y) * 0.95 + (n[2] - 0.5) * 0.8;
 float hair = saturate((P.z - hl) / 0.8) * saturate((P.z - 156.0) / 1.0) * saturate((12.0 - ax) / 1.0);
-c = lerp(c, Hair.rgb, hair);
+c = lerp(c, Hair.rgb * (0.75 + 0.5 * n[2]), hair * (0.85 + 0.15 * n[2]));
 rough = lerp(rough, 0.75, hair);
 // sak yant on the upper back for the champion
 float2 b = float2(P.x, P.z - 132.0);
@@ -150,13 +213,17 @@ float rays = saturate(1.0 - abs(frac(atan2(b.y, b.x) * 1.2732) - 0.5) * 9.0) * s
 float spires = saturate(1.0 - abs(frac(P.x / 3.2) - 0.5) * 7.0) * saturate((P.z - 141.0) / 1.0) * saturate((147.0 - P.z + abs(P.x) * 0.25) / 1.0) * saturate((13.0 - ax) / 1.0);
 float ink = Tattoo * back * saturate(rings + rays + spires);
 c = lerp(c, float3(0.025, 0.03, 0.05), ink * 0.85);
-return float4(c, rough);
+return float4(c, saturate(rough));
 '''
 
 
 def make_fighter():
     m = fresh('M_Fighter', '/Game/EL', unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property('used_with_skeletal_mesh', True)
+    try:
+        m.set_editor_property('float_precision_mode', unreal.MaterialFloatPrecisionMode.MFPM_FULL)
+    except Exception as e:  # noqa: older engines name this differently
+        log('full precision not set: ' + str(e))
     pos = expr(m, unreal.MaterialExpressionPreSkinnedPosition, -1400, -300)
     interp = expr(m, unreal.MaterialExpressionVertexInterpolator, -1200, -300)
     try:
@@ -181,7 +248,7 @@ def make_fighter():
     connect(c, '', alpha, '')
     MEL.connect_material_property(rgb, '', unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(alpha, '', unreal.MaterialProperty.MP_ROUGHNESS)
-    spec = expr(m, unreal.MaterialExpressionConstant, -200, 200, r=.42)
+    spec = expr(m, unreal.MaterialExpressionConstant, -200, 200, r=.36)
     MEL.connect_material_property(spec, '', unreal.MaterialProperty.MP_SPECULAR)
     MEL.recompile_material(m)
     return m

@@ -1,6 +1,7 @@
 #include "ELFighter.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "ELHead.h"
 #include "ELMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -140,7 +141,7 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 		Band.Append(FELMesh::Torus(10.2f, 1.45f, 28, 10), FTransform(FQuat::Identity, FVector::ZeroVector, FVector(.86f, 1.f, 1.f)));
 		FELMesh Tail = FELMesh::Lathe(8, false, { 1.2, 0.0, .9, 6.0, .35, 11.0, 0.0, 11.5 });
 		Band.Append(Tail, FTransform(FRotationMatrix::MakeFromZ(FVector(0.f, -.85f, .5f)).ToQuat(), FVector(0.f, -10.f, .5f)));
-		Make(Band, TEXT("head"), Frame, L.Mong, .5f);
+		Make(Band, TEXT("neck_02"), Frame, L.Mong, .5f); // the head bone is hidden (see BuildFace)
 	}
 
 	// Prajioud: armbands tied around the upper arms.
@@ -155,6 +156,8 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 		Band.Append(FELMesh::Sphere(8, 6), FTransform(FQuat::Identity, FVector(5.4f, 0.f, 0.f), FVector(1.7f)));
 		Make(Band, Upper, Frame, L.Band, .55f);
 	}
+
+	BuildFace(L, A);
 
 	ResetState();
 }
@@ -197,10 +200,62 @@ FVector AELFighter::TipLocation(FName Tip) const
 	if (Tip == TEXT("lg")) return GloveL ? GloveL->GetComponentTransform().TransformPosition(FVector(9.f, 0.f, 0.f)) : Body->GetSocketLocation(TEXT("hand_l"));
 	if (Tip == TEXT("rg")) return GloveR ? GloveR->GetComponentTransform().TransformPosition(FVector(9.f, 0.f, 0.f)) : Body->GetSocketLocation(TEXT("hand_r"));
 	if (Tip == TEXT("rs")) return (Body->GetSocketLocation(TEXT("calf_r")) + Body->GetSocketLocation(TEXT("foot_r"))) * .5f;
+	if (Tip == TEXT("ls")) return (Body->GetSocketLocation(TEXT("calf_l")) + Body->GetSocketLocation(TEXT("foot_l"))) * .5f;
 	if (Tip == TEXT("lf")) return Body->GetSocketLocation(TEXT("ball_l"));
 	if (Tip == TEXT("rk")) return Body->GetSocketLocation(TEXT("calf_r"));
 	if (Tip == TEXT("re")) return Body->GetSocketLocation(TEXT("lowerarm_r"));
 	return GetActorLocation() + FVector(0.f, 0.f, 120.f);
+}
+
+// ------------------------------------------------------------------ face
+
+void AELFighter::BuildFace(const FELLook& L, const FELAssets& A)
+{
+	// Manny's head is a smooth mannequin mask, so it is hidden and replaced by a sculpted human head
+	// (ELHead). Hiding a bone scales it to zero, so the new head hangs off the neck instead; the
+	// animation turns the neck for the head (ELAnim). The head is built in Manny's reference space and
+	// shares the body's skin material, which paints brows, stubble and lips by that position.
+	Body->HideBoneByName(TEXT("head"), EPhysBodyOp::PBO_None);
+	const FName NeckBone = TEXT("neck_02");
+	const FTransform ToBone = RefCS(NeckBone).Inverse();
+	auto Attach = [&](const FELMesh& M, UMaterialInterface* Mat)
+	{
+		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M.Upload(C, 0);
+		C->SetMaterial(0, Mat);
+		C->SetupAttachment(Body, NeckBone);
+		C->RegisterComponent();
+		C->SetRelativeTransform(ToBone);
+		Gear.Add(C);
+		return C;
+	};
+	const FELHead Head = FELHead::Build();
+	Attach(Head.Skin, SkinMID);
+
+	// eyes: white of the eye, a dark brown iris and a black pupil, looking straight ahead
+	auto Solid = [&](uint32 Hex, float Rough)
+	{
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(A.SolidMat, this);
+		M->SetVectorParameterValue(TEXT("Color"), EL::Hex(Hex));
+		M->SetScalarParameterValue(TEXT("Roughness"), Rough);
+		GearMIDs.Add(M);
+		return M;
+	};
+	FELMesh Whites, Irises, Pupils;
+	const float R = Head.EyeRadius;
+	for (int32 S = 0; S < 2; ++S)
+	{
+		const FVector C = Head.EyeCentre[S];
+		Whites.Append(FELMesh::Sphere(20, 14), FTransform(FQuat::Identity, C, FVector(R)));
+		Irises.Append(FELMesh::Sphere(16, 10), FTransform(FQuat::Identity, C + FVector(0.f, R - .2f, 0.f), FVector(.6f, .26f, .6f)));
+		Pupils.Append(FELMesh::Sphere(10, 6), FTransform(FQuat::Identity, C + FVector(0.f, R - .06f, 0.f), FVector(.24f, .1f, .24f)));
+	}
+	UProceduralMeshComponent* Eyes = Attach(Whites, Solid(0xc4b8aa, .12f));
+	Irises.Upload(Eyes, 1);
+	Eyes->SetMaterial(1, Solid(0x3a2414, .1f));
+	Pupils.Upload(Eyes, 2);
+	Eyes->SetMaterial(2, Solid(0x050404, .05f));
 }
 
 // ------------------------------------------------------------------ poses
@@ -297,6 +352,23 @@ FELBodyPose AELFighter::Strike(EMove M, float Pr, const FVector& Head, const FVe
 		B.HandR = FVector(-34.f, -32.f, 96.f);
 		B.ElbowR = FVector(-60.f, 0.f, 125.f);
 		B.HandL = FVector(13.f, 24.f, 156.f);
+		break;
+	}
+	case EMove::KickL:
+	{
+		// Lead roundhouse: quick, no step; pivot on the rear foot and whip the left shin round into the body.
+		const float Y = FMath::Clamp((float)Chest.Y * .88f, 50.f, 104.f);
+		const FVector Start(12.f, 14.f, 9.f), Ctrl(80.f, 40.f, 55.f), End(-20.f, Y, 108.f);
+		B.LegWL = FMath::Min(1.f, Pr * 3.f);
+		B.FootL = Bez(Start, Ctrl, End, FMath::Clamp(Pr, 0.f, 1.f));
+		B.KneeL = FVector(15.f, 60.f, 195.f);
+		B.PelvisYaw = 70.f; B.PelvisRoll = -10.f;
+		B.SpineYaw = 8.f; B.SpineRoll = -18.f; B.SpinePitch = -8.f; B.HeadPitch = 12.f; B.HeadRoll = 12.f;
+		B.Pelvis = FVector(-4.f, -4.f, 3.f);
+		B.FootYawR = 70.f;
+		B.HandL = FVector(34.f, -30.f, 98.f);
+		B.ElbowL = FVector(60.f, 0.f, 125.f);
+		B.HandR = FVector(-12.f, 22.f, 156.f);
 		break;
 	}
 	default:

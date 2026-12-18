@@ -66,6 +66,9 @@ namespace EightLimbs
             yield return new WaitForSecondsRealtime(.6f);
             Act("teep"); yield return new WaitForSecondsRealtime(.27f);
             yield return Shot("07-teep");
+            yield return new WaitForSecondsRealtime(.6f);
+            Act("kickl"); yield return new WaitForSecondsRealtime(.23f);
+            yield return Shot("07b-left-kick");
             yield return Hold(1.2f, 0, 1);
             yield return Shot("08-circle");
             btnBlock = true; yield return new WaitForSecondsRealtime(1.2f); yield return Shot("09-block"); btnBlock = false;

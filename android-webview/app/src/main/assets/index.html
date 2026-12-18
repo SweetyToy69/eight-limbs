@@ -54,14 +54,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #stick.on{border-color:rgba(244,181,42,.8)}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,246,232,.85);box-shadow:0 3px 10px rgba(0,0,0,.5)}
 #stick span{position:absolute;font-size:11px;font-weight:700;color:rgba(255,255,255,.6)}
-#btns{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,auto);gap:9px 10px;align-items:center;justify-items:center;z-index:2}
+#btns{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,auto);gap:9px 10px;align-items:center;justify-items:center;z-index:2}
 .b{width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.55);color:#fff;font:400 14px/1 Anton,Impact,sans-serif;text-shadow:0 1px 2px #000;background:rgba(150,20,30,.6);box-shadow:0 4px 0 rgba(0,0,0,.45)}
 .b.big{width:80px;height:80px;font-size:18px}
 .b[data-a=punch]{background:rgba(215,25,47,.75)}
-.b[data-a=kick]{background:rgba(214,138,18,.8)}
+.b[data-a=kick],.b[data-a=kickl]{background:rgba(214,138,18,.8)}
 .b[data-a=teep]{background:rgba(190,90,30,.7)}
 .b[data-a=knee],.b[data-a=elbow]{background:rgba(120,20,40,.75)}
-.b.blk{background:rgba(42,99,216,.7)}
+.b.blk{background:rgba(42,99,216,.7);grid-column:2}
 .b.on{transform:translateY(3px) scale(.94);box-shadow:0 1px 0 rgba(0,0,0,.45);filter:brightness(1.35)}
 
 /* overlays */
@@ -124,9 +124,10 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
     <button class="b" data-a="elbow">Elbow</button>
     <button class="b" data-a="knee">Knee</button>
     <button class="b" data-a="teep">Teep</button>
+    <button class="b" data-a="kickl">Lead Kick</button>
     <button class="b blk" id="bblock">Block</button>
     <button class="b big" data-a="punch">Punch</button>
-    <button class="b big" data-a="kick">Kick</button>
+    <button class="b big" data-a="kick">Rear Kick</button>
   </div>
 </div>
 
@@ -147,11 +148,11 @@ summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:
       <div class="ctl">
         <b>Joystick</b><span>Right steps in, left steps back, up and down circle around</span>
         <b>Punch</b><span>Tap for jab, tap again for the cross</span>
-        <b>Kick</b><span>Rear roundhouse: slow but heavy</span>
+        <b>Kicks</b><span>Lead: fast kick with the front leg. Rear: slow, heavy roundhouse with the back leg</span>
         <b>Teep</b><span>Push kick that shoves them away</span>
         <b>Knee, Elbow</b><span>Close range, big damage</span>
         <b>Block</b><span>Hold to guard; costs stamina</span>
-        <b>Keyboard</b><span>A D move, W S circle, J punch, K kick, L teep, U knee, I elbow, Space block, P pause</span>
+        <b>Keyboard</b><span>A D move, W S circle, J punch, H K lead/rear kick, L teep, U knee, I elbow, Space block, P pause</span>
       </div>
       <p class="note" style="margin-top:8px">Hitting them while they throw is a counter for extra damage. Strikes are weak when your blue stamina bar is empty.</p>
     </details>
@@ -425,6 +426,7 @@ const MV={
   jab:  {d:.34,h:.13,r:1.5, dmg:4, c:4, stun:.22,push:.12,lunge:.12,hit:'head',tip:'lg',pose:P({lsx:-1.62,lsz:-.12,le:-.05,ty:-.5,tx:.18,turn:.25,fwd:.06})},
   cross:{d:.42,h:.17,r:1.5, dmg:7, c:7, stun:.3, push:.2, lunge:.18,hit:'head',tip:'rg',pose:P({rsx:-1.62,rsz:.05,re:-.05,ty:.5,tx:.2,turn:.05,lsx:-1.15,le:-2.25,rhx:.4,rk:.12,fwd:.1})},
   kick: {d:.78,h:.36,r:1.75,dmg:13,c:15,stun:.45,push:.35,lunge:.1, hit:'body',tip:'rs',pose:P({turn:1,ty:.25,tz:-.45,tx:-.12,hx:0,rhx:-.25,rhz:-1.35,rk:.12,lhx:0,lk:.12,lhz:.1,rsx:.5,rsz:-.2,re:-.3,lsx:-1.2,le:-2.3,by:.03})},
+  kickl:{d:.6, h:.27,r:1.65,dmg:9, c:10,stun:.34,push:.24,lunge:.12,hit:'body',tip:'ls',pose:P({turn:-1,ty:-.25,tz:.45,tx:-.12,hx:0,lhx:-.25,lhz:1.35,lk:.12,rhx:0,rk:.12,rhz:-.1,lsx:.5,lsz:.2,le:-.3,rsx:-1.2,re:-2.3,by:.03})},
   teep: {d:.62,h:.27,r:1.8, dmg:5, c:9, stun:.3, push:1.6,lunge:0,  hit:'body',tip:'lf',pose:P({lhx:-1.5,lk:.2,lhz:0,tx:-.28,hx:.1,rhx:.15,rk:.28,lsx:-1,le:-2.2,rsx:-.7,re:-2.4,ty:-.15,fwd:-.05,by:0})},
   knee: {d:.58,h:.26,r:1.15,dmg:11,c:12,stun:.4, push:.3, lunge:.25,hit:'body',tip:'rk',pose:P({rhx:-1.75,rk:2.3,rhz:0,tx:-.3,fwd:.15,lsx:-1.5,le:-.95,lsz:-.45,rsx:-1.5,re:-.95,rsz:.45,ty:.15,lhx:.12,lk:.08,by:.05})},
   elbow:{d:.5, h:.21,r:1.1, dmg:12,c:11,stun:.42,push:.25,lunge:.25,hit:'head',tip:'re',pose:P({rsx:-1.5,rsz:.15,re:-2.55,ty:.9,tx:.25,turn:-.1,lsx:-1.1,le:-2.2,rhx:.42,rk:.25,fwd:.14})}
@@ -508,7 +510,7 @@ let rec={w:0,l:0,d:0};try{const r=JSON.parse(localStorage.getItem('eightlimbs-re
 function banner(txt,ko){const b=$('banner');b.textContent=txt;b.className='';void b.offsetWidth;b.className='show'+(ko?' ko':'')}
 function pop(txt){const b=$('pop');b.textContent=txt;b.className='';void b.offsetWidth;b.className='show'}
 
-function startMove(f,name){const m=MV[name];f.mv=name;f.mt=0;f.done=false;f.st=Math.max(0,f.st-m.c);f.thrown++;A.whoosh(name==='kick'||name==='teep'?1:.6)}
+function startMove(f,name){const m=MV[name];f.mv=name;f.mt=0;f.done=false;f.st=Math.max(0,f.st-m.c);f.thrown++;A.whoosh(name==='kick'||name==='kickl'||name==='teep'?1:.6)}
 function tryAct(f,a){if(f.ko||f.stun>0||f.mv)return false;
   if(a==='punch'){f.punchN=clock-f.lastPunch<.7?f.punchN+1:0;a=f.punchN%2?'cross':'jab'}
   if(a==='jab'||a==='cross')f.lastPunch=clock;
@@ -608,7 +610,7 @@ function brain(c,p,dt){
     ai.want=low?2.3:(Math.random()<.5?1.05:1.45);
     ai.strafe=Math.random()<.5?0:(Math.random()<.5?-.7:.7);
     if(!low&&!ai.act&&Math.random()<D.aggr){
-      const o=dist<1.15?['knee','elbow','jab','cross','knee']:dist<1.55?['jab','cross','kick','jab','teep','cross']:dist<1.85?['kick','teep']:[];
+      const o=dist<1.15?['knee','elbow','jab','cross','knee']:dist<1.55?['jab','cross','kick','jab','kickl','teep','cross']:dist<1.85?['kick','teep']:[];
       if(o.length){ai.act=o[(Math.random()*o.length)|0];ai.actAt=clock+.05}}
     if(p.stun>0&&dist<1.6&&!ai.act&&Math.random()<D.aggr+.2){ai.act=dist<1.15?'elbow':'cross';ai.actAt=clock}
   }
@@ -623,7 +625,7 @@ function brain(c,p,dt){
 /* ---------------- input ---------------- */
 const keys={},inp={mx:0,my:0,block:false},joy={id:null,ox:0,oy:0,x:0,y:0};let btnBlock=false,blockId=null;
 function act(a){if(state!=='fight')return;P1.buf=a;P1.bufT=clock}
-const KM={KeyJ:'punch',KeyK:'kick',KeyL:'teep',KeyU:'knee',KeyI:'elbow'};
+const KM={KeyJ:'punch',KeyH:'kickl',KeyK:'kick',KeyL:'teep',KeyU:'knee',KeyI:'elbow'};
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;if(KM[e.code])act(KM[e.code]);
   if(e.code==='KeyP'||e.code==='Escape'){if(state==='paused')resume();else if(['fight','intro','rend'].includes(state))pause()}
   if(e.code==='Space'||(e.code||'').startsWith('Arrow'))e.preventDefault()});

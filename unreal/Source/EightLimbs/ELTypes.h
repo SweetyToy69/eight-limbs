@@ -31,7 +31,7 @@ struct FELDiff
 	float React, Aggr, Blk, Think0, Think1, Dmg, Spd;
 };
 
-enum class EMove : uint8 { None, Jab, Cross, Kick, Teep, Knee, Elbow };
+enum class EMove : uint8 { None, Jab, Cross, Kick, Teep, Knee, Elbow, KickL }; // Kick: rear (right) roundhouse, KickL: lead (left)
 
 /** One strike. D: total time, H: time of impact, R: reach between fighter centres. */
 struct FELMove

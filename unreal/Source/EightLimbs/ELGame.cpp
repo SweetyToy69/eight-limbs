@@ -227,7 +227,7 @@ void AELGame::StartMove(AELFighter* F, EMove Id)
 {
 	const FELMove& M = EL::Move(Id);
 	F->Mv = Id; F->MT = 0.f; F->bDone = false; F->St = FMath::Max(0.f, F->St - M.Cost); F->Thrown++;
-	PlaySfx(SndWhoosh, (Id == EMove::Kick || Id == EMove::Teep) ? .9f : .55f);
+	PlaySfx(SndWhoosh, (Id == EMove::Kick || Id == EMove::KickL || Id == EMove::Teep) ? .9f : .55f);
 }
 
 bool AELGame::TryAct(AELFighter* F, EAct A)
@@ -242,6 +242,7 @@ bool AELGame::TryAct(AELFighter* F, EAct A)
 		F->LastPunch = Clock;
 		break;
 	case EAct::Kick: M = EMove::Kick; break;
+	case EAct::KickL: M = EMove::KickL; break;
 	case EAct::Teep: M = EMove::Teep; break;
 	case EAct::Knee: M = EMove::Knee; break;
 	case EAct::Elbow: M = EMove::Elbow; break;
@@ -396,7 +397,7 @@ void AELGame::Brain(AELFighter* C, AELFighter* P, float Dt)
 		{
 			TArray<EMove> O;
 			if (Dist < 80.f) O = { EMove::Knee, EMove::Elbow, EMove::Jab, EMove::Cross, EMove::Knee };
-			else if (Dist < 102.f) O = { EMove::Jab, EMove::Cross, EMove::Kick, EMove::Jab, EMove::Teep, EMove::Cross };
+			else if (Dist < 102.f) O = { EMove::Jab, EMove::Cross, EMove::Kick, EMove::Jab, EMove::KickL, EMove::Teep, EMove::Cross };
 			else if (Dist < 124.f) O = { EMove::Kick, EMove::Teep };
 			if (O.Num()) { AiAct = O[FMath::RandRange(0, O.Num() - 1)]; AiActAt = Clock + .05f; }
 		}
@@ -629,6 +630,11 @@ void AELGame::Tick(float RawDt)
 
 void AELGame::UpdateCamera(float Dt)
 {
+	if (bTestCam)
+	{
+		Cam->SetActorLocationAndRotation(TestCamPos, (TestCamLook - TestCamPos).Rotation());
+		return;
+	}
 	FVector TP, TL;
 	bool bPortrait = false;
 	if (GEngine && GEngine->GameViewport)
@@ -714,6 +720,7 @@ void AELGame::HandleKeys()
 	APlayerController* C = PC();
 	if (!C) return;
 	if (C->WasInputKeyJustPressed(EKeys::J)) Act(EAct::Punch);
+	if (C->WasInputKeyJustPressed(EKeys::H)) Act(EAct::KickL);
 	if (C->WasInputKeyJustPressed(EKeys::K)) Act(EAct::Kick);
 	if (C->WasInputKeyJustPressed(EKeys::L)) Act(EAct::Teep);
 	if (C->WasInputKeyJustPressed(EKeys::U)) Act(EAct::Knee);
@@ -735,13 +742,14 @@ void AELGame::HandleKeys()
 void AELGame::LayoutButtons()
 {
 	Btns.Reset();
-	const float Right = VW - 14.f, C3 = Right - 40.f, C2 = C3 - 90.f, C1 = C2 - 88.f, Row2 = VH - 14.f - 40.f, Row1 = Row2 - 86.f;
-	Btns.Add({ EAct::Elbow, false, TEXT("Elbow"), FVector2D(C1, Row1), 31.f, FLinearColor(.47f, .08f, .16f, .78f) });
-	Btns.Add({ EAct::Knee, false, TEXT("Knee"), FVector2D(C2, Row1), 31.f, FLinearColor(.47f, .08f, .16f, .78f) });
-	Btns.Add({ EAct::Teep, false, TEXT("Teep"), FVector2D(C3, Row1), 31.f, FLinearColor(.75f, .35f, .12f, .75f) });
+	const float Right = VW - 14.f, C3 = Right - 40.f, C2 = C3 - 90.f, C1 = C2 - 88.f, C0 = C1 - 88.f, Row2 = VH - 14.f - 40.f, Row1 = Row2 - 86.f;
+	Btns.Add({ EAct::Elbow, false, TEXT("Elbow"), FVector2D(C0, Row1), 31.f, FLinearColor(.47f, .08f, .16f, .78f) });
+	Btns.Add({ EAct::Knee, false, TEXT("Knee"), FVector2D(C1, Row1), 31.f, FLinearColor(.47f, .08f, .16f, .78f) });
+	Btns.Add({ EAct::Teep, false, TEXT("Teep"), FVector2D(C2, Row1), 31.f, FLinearColor(.75f, .35f, .12f, .75f) });
 	Btns.Add({ EAct::None, true, TEXT("Block"), FVector2D(C1, Row2), 31.f, FLinearColor(.16f, .39f, .85f, .75f) });
 	Btns.Add({ EAct::Punch, false, TEXT("Punch"), FVector2D(C2, Row2), 40.f, FLinearColor(.84f, .1f, .18f, .8f) });
-	Btns.Add({ EAct::Kick, false, TEXT("Kick"), FVector2D(C3, Row2), 40.f, FLinearColor(.84f, .54f, .07f, .82f) });
+	Btns.Add({ EAct::KickL, false, TEXT("Lead Kick"), FVector2D(C3, Row1), 31.f, FLinearColor(.84f, .54f, .07f, .78f) });
+	Btns.Add({ EAct::Kick, false, TEXT("Rear Kick"), FVector2D(C3, Row2), 40.f, FLinearColor(.84f, .54f, .07f, .82f) });
 }
 
 void AELGame::HandleFightPointers()
@@ -890,6 +898,7 @@ void AELGame::Pop(const FString& T) { PopTxt = T; PopT0 = Clock; }
 void AELGame::DrawUI(UCanvas* C)
 {
 	Canvas = C;
+	if (bTestCam) return; // clean close-ups in the autotest
 	// On phones with a camera cutout the engine shrinks the canvas to the safe area and shifts it with a
 	// transform; touches arrive in full-viewport pixels, so remember where the canvas really starts.
 	// Same arithmetic as UCanvas::ApplySafeZoneTransform, which translates the canvas by (OrgXPad, OrgYPad).
@@ -963,11 +972,11 @@ void AELGame::DrawHelp()
 	{
 		{ TEXT("Joystick"), TEXT("Right steps in, left steps back, up and down circle around") },
 		{ TEXT("Punch"), TEXT("Tap for jab, tap again for the cross") },
-		{ TEXT("Kick"), TEXT("Rear roundhouse: slow but heavy") },
+		{ TEXT("Kicks"), TEXT("Lead: fast kick with the front leg. Rear: slow, heavy roundhouse with the back leg") },
 		{ TEXT("Teep"), TEXT("Push kick that shoves them away") },
 		{ TEXT("Knee, Elbow"), TEXT("Close range, big damage") },
 		{ TEXT("Block"), TEXT("Hold to guard; costs stamina") },
-		{ TEXT("Keyboard"), TEXT("A D move, W S circle, J punch, K kick, L teep, U knee, I elbow, Space block, P pause") },
+		{ TEXT("Keyboard"), TEXT("A D move, W S circle, J punch, H K lead/rear kick, L teep, U knee, I elbow, Space block, P pause") },
 	};
 	float YY = Y + 16.f;
 	for (int32 I = 0; I < 7; ++I)
@@ -1113,6 +1122,28 @@ void AELGame::Shot(const FString& Name)
 	UE_LOG(LogTemp, Display, TEXT("[EightLimbs] shot %s  P1 hp %.0f  P2 hp %.0f  dist %.0f"), *Name, P1->Hp, P2->Hp, (P2->P - P1->P).Size());
 }
 
+void AELGame::TestFocus(AELFighter* F, bool bFace)
+{
+	bTestCam = true;
+	// arms up (the victory pose) so the gloves do not hide the face
+	P1->bWin = F == P1 && bFace;
+	P2->bWin = F == P2 && bFace;
+	const FVector2D F2 = F->Forward();
+	const FVector Fwd(F2.X, F2.Y, 0.f), Right(-F2.Y, F2.X, 0.f);
+	if (bFace)
+	{
+		const FVector H = F->HeadLocation();
+		TestCamPos = H + Fwd * 50.f + Right * 16.f + FVector(0.f, 0.f, 2.f);
+		TestCamLook = H + Fwd * 8.f + FVector(0.f, 0.f, 1.f);
+	}
+	else
+	{
+		const FVector C = F->ChestLocation();
+		TestCamPos = C + Fwd * 230.f + Right * 95.f + FVector(0.f, 0.f, 5.f);
+		TestCamLook = C - FVector(0.f, 0.f, 30.f);
+	}
+}
+
 void AELGame::AutoTest(float Dt)
 {
 	TestT += Dt;
@@ -1123,7 +1154,15 @@ void AELGame::AutoTest(float Dt)
 	switch (TestStep)
 	{
 	case 0:
-		if (TestT > 3.f) { Shot(TEXT("01-menu")); TestStep++; TestT = 0.f; }
+		// menu, then close-ups of both faces and a full-length look at the CPU fighter
+		if (TestT > 3.f) Shot(TEXT("01-menu"));
+		if (TestT > 3.3f && TestT < 4.9f) TestFocus(P2, true);
+		if (TestT > 4.6f) Shot(TEXT("01b-face-cpu"));
+		if (TestT > 4.9f && TestT < 6.5f) TestFocus(P1, true);
+		if (TestT > 6.2f) Shot(TEXT("01c-face-player"));
+		if (TestT > 6.5f) TestFocus(P2, false);
+		if (TestT > 7.8f) Shot(TEXT("01d-body"));
+		if (TestT > 8.1f) { bTestCam = false; P1->bWin = P2->bWin = false; TestStep++; TestT = 0.f; }
 		break;
 	case 1:
 		if (TestT > .5f) { Diff = 2; SetCpu(Diff); NewMatch(); TestStep++; TestT = 0.f; }
@@ -1136,7 +1175,7 @@ void AELGame::AutoTest(float Dt)
 		if (State != EGState::Fight && State != EGState::KO && State != EGState::Over) break;
 		const float Dist = (float)(P2->P - P1->P).Size();
 		// scripted player: close the distance and work through every strike
-		static const EAct Seq[] = { EAct::Punch, EAct::Punch, EAct::Kick, EAct::Elbow, EAct::Knee, EAct::Teep, EAct::Punch, EAct::Punch, EAct::Kick, EAct::Elbow };
+		static const EAct Seq[] = { EAct::Punch, EAct::Punch, EAct::Kick, EAct::Elbow, EAct::Knee, EAct::Teep, EAct::KickL, EAct::Punch, EAct::Punch, EAct::Kick, EAct::Elbow };
 		Inp.MX = Dist > 88.f ? 1.f : 0.f;
 		Inp.MY = 0.f;
 		const int32 K = TestStep - 3;
@@ -1160,6 +1199,7 @@ void AELGame::AutoTest(float Dt)
 		ShotAtImpact(EMove::Elbow, TEXT("06-elbow"));
 		ShotAtImpact(EMove::Knee, TEXT("07-knee"));
 		ShotAtImpact(EMove::Teep, TEXT("08-teep"));
+		ShotAtImpact(EMove::KickL, TEXT("08b-left-kick"));
 		if (K >= (int32)UE_ARRAY_COUNT(Seq) && State == EGState::Fight)
 		{
 			if (!TestShots.Contains(TEXT("09-block")))

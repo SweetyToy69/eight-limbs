@@ -165,6 +165,9 @@ private:
 	float TestT = 0.f;
 	int32 TestStep = 0;
 	TSet<FString> TestShots;
+	bool bTestCam = false; // close-up camera for the face and body shots; hides the UI
+	FVector TestCamPos = FVector::ZeroVector, TestCamLook = FVector::ZeroVector;
+	void TestFocus(class AELFighter* F, bool bFace);
 };
 
 UCLASS()

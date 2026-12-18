@@ -166,11 +166,11 @@ namespace EightLimbs
             {
                 { "Joystick", "Right steps in, left steps back, up and down circle around" },
                 { "Punch", "Tap for jab, tap again for the cross" },
-                { "Kick", "Rear roundhouse: slow but heavy" },
+                { "Kicks", "Lead: fast, front leg. Rear: slow, heavy, back leg" },
                 { "Teep", "Push kick that shoves them away" },
                 { "Knee, Elbow", "Close range, big damage" },
                 { "Block", "Hold to guard; costs stamina" },
-                { "Keyboard", "A D move, W S circle, J punch, K kick, L teep, U knee, I elbow, Space block, P pause" },
+                { "Keyboard", "A D move, W S circle, J punch, H K lead/rear kick, L teep, U knee, I elbow, Space block, P pause" },
             };
             float yy = y + 16;
             for (int i = 0; i < rows.GetLength(0); i++)
@@ -292,13 +292,14 @@ namespace EightLimbs
         void LayoutButtons()
         {
             btns.Clear();
-            float right = safe.xMax - 12, c3 = right - 40, c2 = c3 - 90, c1 = c2 - 88, row2 = VH - 14 - 40, row1 = row2 - 86;
-            btns.Add(new Btn { act = "elbow", label = "Elbow", c = new Vector2(c1, row1), r = 31, col = new Color(.47f, .08f, .16f, .78f) });
-            btns.Add(new Btn { act = "knee", label = "Knee", c = new Vector2(c2, row1), r = 31, col = new Color(.47f, .08f, .16f, .78f) });
-            btns.Add(new Btn { act = "teep", label = "Teep", c = new Vector2(c3, row1), r = 31, col = new Color(.75f, .35f, .12f, .75f) });
+            float right = safe.xMax - 12, c3 = right - 40, c2 = c3 - 90, c1 = c2 - 88, c0 = c1 - 88, row2 = VH - 14 - 40, row1 = row2 - 86;
+            btns.Add(new Btn { act = "elbow", label = "Elbow", c = new Vector2(c0, row1), r = 31, col = new Color(.47f, .08f, .16f, .78f) });
+            btns.Add(new Btn { act = "knee", label = "Knee", c = new Vector2(c1, row1), r = 31, col = new Color(.47f, .08f, .16f, .78f) });
+            btns.Add(new Btn { act = "teep", label = "Teep", c = new Vector2(c2, row1), r = 31, col = new Color(.75f, .35f, .12f, .75f) });
             btns.Add(new Btn { act = "block", label = "Block", c = new Vector2(c1, row2), r = 31, col = new Color(.16f, .39f, .85f, .75f) });
             btns.Add(new Btn { act = "punch", label = "Punch", c = new Vector2(c2, row2), r = 40, col = new Color(.84f, .1f, .18f, .8f) });
-            btns.Add(new Btn { act = "kick", label = "Kick", c = new Vector2(c3, row2), r = 40, col = new Color(.84f, .54f, .07f, .82f) });
+            btns.Add(new Btn { act = "kickl", label = "Lead Kick", c = new Vector2(c3, row1), r = 31, col = new Color(.84f, .54f, .07f, .78f) });
+            btns.Add(new Btn { act = "kick", label = "Rear Kick", c = new Vector2(c3, row2), r = 40, col = new Color(.84f, .54f, .07f, .82f) });
         }
 
         void DrawTouch()

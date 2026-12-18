@@ -138,7 +138,7 @@ namespace EightLimbs
         {
             var m = Move.All[name];
             f.mv = m; f.mt = 0; f.done = false; f.st = Mathf.Max(0, f.st - m.c); f.thrown++;
-            PlaySfx(whooshClip, name == "kick" || name == "teep" ? .9f : .55f);
+            PlaySfx(whooshClip, name == "kick" || name == "kickl" || name == "teep" ? .9f : .55f);
         }
 
         bool TryAct(Fighter f, string a)
@@ -310,7 +310,7 @@ namespace EightLimbs
                 if (!low && aiAct == null && Random.value < D.aggr)
                 {
                     string[] o = dist < 1.15f ? new[] { "knee", "elbow", "jab", "cross", "knee" }
-                               : dist < 1.55f ? new[] { "jab", "cross", "kick", "jab", "teep", "cross" }
+                               : dist < 1.55f ? new[] { "jab", "cross", "kick", "jab", "kickl", "teep", "cross" }
                                : dist < 1.85f ? new[] { "kick", "teep" } : new string[0];
                     if (o.Length > 0) { aiAct = o[Random.Range(0, o.Length)]; aiActAt = clock + .05f; }
                 }
@@ -481,6 +481,7 @@ namespace EightLimbs
         void HandleKeys()
         {
             if (Input.GetKeyDown(KeyCode.J)) Act("punch");
+            if (Input.GetKeyDown(KeyCode.H)) Act("kickl");
             if (Input.GetKeyDown(KeyCode.K)) Act("kick");
             if (Input.GetKeyDown(KeyCode.L)) Act("teep");
             if (Input.GetKeyDown(KeyCode.U)) Act("knee");

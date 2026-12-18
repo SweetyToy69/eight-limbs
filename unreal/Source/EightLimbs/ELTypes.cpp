@@ -26,6 +26,7 @@ namespace EL
 		{ EMove::Teep,  .62f, .27f, 122.f,  5.f,  9.f, .30f, 120.f, 0.f, false, TEXT("lf") },
 		{ EMove::Knee,  .58f, .26f,  76.f, 11.f, 12.f, .40f, 22.f, 18.f, false, TEXT("rk") },
 		{ EMove::Elbow, .50f, .21f,  74.f, 12.f, 11.f, .42f, 18.f, 18.f, true,  TEXT("re") },
+		{ EMove::KickL, .60f, .27f, 112.f,  9.f, 10.f, .34f, 18.f,  9.f, false, TEXT("ls") },
 	};
 
 	const FELLook& PlayerLook() { return GPlayer; }

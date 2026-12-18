@@ -59,7 +59,7 @@ namespace
 	{
 #define EL_NB FCompactPoseBoneIndex(INDEX_NONE)
 		FCompactPoseBoneIndex Root{ EL_NB }, Pelvis{ EL_NB }, Spine[5]{ EL_NB, EL_NB, EL_NB, EL_NB, EL_NB };
-		FCompactPoseBoneIndex Neck{ EL_NB }, Head{ EL_NB };
+		FCompactPoseBoneIndex Neck{ EL_NB }, Neck2{ EL_NB }, Head{ EL_NB };
 		FCompactPoseBoneIndex Clav[2]{ EL_NB, EL_NB }, Upper[2]{ EL_NB, EL_NB }, Lower[2]{ EL_NB, EL_NB }, Hand[2]{ EL_NB, EL_NB };
 		FCompactPoseBoneIndex Thigh[2]{ EL_NB, EL_NB }, Calf[2]{ EL_NB, EL_NB }, Foot[2]{ EL_NB, EL_NB };
 #undef EL_NB
@@ -74,7 +74,7 @@ namespace
 			Root = B(TEXT("root")); Pelvis = B(TEXT("pelvis"));
 			Spine[0] = B(TEXT("spine_01")); Spine[1] = B(TEXT("spine_02")); Spine[2] = B(TEXT("spine_03"));
 			Spine[3] = B(TEXT("spine_04")); Spine[4] = B(TEXT("spine_05"));
-			Neck = B(TEXT("neck_01")); Head = B(TEXT("head"));
+			Neck = B(TEXT("neck_01")); Neck2 = B(TEXT("neck_02")); Head = B(TEXT("head"));
 			Clav[0] = B(TEXT("clavicle_l")); Clav[1] = B(TEXT("clavicle_r"));
 			Upper[0] = B(TEXT("upperarm_l")); Upper[1] = B(TEXT("upperarm_r"));
 			Lower[0] = B(TEXT("lowerarm_l")); Lower[1] = B(TEXT("lowerarm_r"));
@@ -89,7 +89,7 @@ namespace
 			for (int32 S = 0; S < 2; ++S)
 				if (Upper[S] == INDEX_NONE || Lower[S] == INDEX_NONE || Hand[S] == INDEX_NONE || Thigh[S] == INDEX_NONE || Calf[S] == INDEX_NONE || Foot[S] == INDEX_NONE || Clav[S] == INDEX_NONE)
 					return false;
-			return Pelvis != INDEX_NONE && Head != INDEX_NONE && Neck != INDEX_NONE;
+			return Pelvis != INDEX_NONE && Head != INDEX_NONE && Neck != INDEX_NONE && Neck2 != INDEX_NONE;
 		}
 	};
 }
@@ -224,8 +224,9 @@ struct FELAnimProxy : public FAnimInstanceProxy
 		static const float SW[5] = { .12f, .18f, .2f, .22f, .28f };
 		for (int32 I = 0; I < 5; ++I)
 			Rotate(B.Spine[I], Turn(P.SpineYaw * SW[I], P.SpinePitch * SW[I], P.SpineRoll * SW[I]));
+		// the visible head hangs off neck_02 (Manny's own head is hidden), so the upper neck carries the head turn
 		Rotate(B.Neck, Turn(P.HeadYaw * .4f, P.HeadPitch * .4f, P.HeadRoll * .4f));
-		Rotate(B.Head, Turn(P.HeadYaw * .6f, P.HeadPitch * .6f, P.HeadRoll * .6f));
+		Rotate(B.Neck2, Turn(P.HeadYaw * .6f, P.HeadPitch * .6f, P.HeadRoll * .6f));
 		// Shoulders drive forward into punches.
 		Rotate(B.Clav[0], Turn(16.f * P.ReachL, 0.f, 0.f));
 		Rotate(B.Clav[1], Turn(-16.f * P.ReachR, 0.f, 0.f));
