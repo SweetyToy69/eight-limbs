@@ -18,7 +18,7 @@ Everything is in C++ (`unreal/Source/EightLimbs`); there are no Blueprints.
 1. Build the editor module once, or open the project and let Unreal compile it.
 2. `unreal/Scripts/setup_assets.py` regenerates the materials (`/Game/EL`), sounds (`/Game/Audio`) and the arena map. Run it only if those are missing:
    `UnrealEditor-Cmd.exe unreal/EightLimbs.uproject -run=pythonscript -script=unreal/Scripts/setup_assets.py -AllowCommandletRendering`
-3. Package with `RunUAT BuildCookRun -platform=Android -cookflavor=ETC2 -clientconfig=Shipping -build -cook -stage -pak -package -archive`. It needs Android SDK platform 36, NDK r27c and JDK 17.
+3. Package with `RunUAT BuildCookRun -platform=Android -cookflavor=ETC2 -clientconfig=Shipping -build -cook -stage -pak -package -archive`. It needs Android SDK platform 36, NDK r27c and JDK 17. Set their locations in the editor (Project Settings → Platforms → Android SDK) or with the `ANDROID_HOME`, `NDKROOT` and `JAVA_HOME` environment variables; they are not stored in the repo.
 
 Notes:
 

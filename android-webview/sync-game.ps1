@@ -1,6 +1,6 @@
 # Copies the web game into the app's assets and swaps CDN links for the bundled files.
-# Usage:  powershell -ExecutionPolicy Bypass -File sync-game.ps1 [path\to\index.html]
-param([string]$Source = "$env:USERPROFILE\muay-thai-3d\index.html")
+# Usage:  powershell -ExecutionPolicy Bypass -File sync-game.ps1 [path\to\index.html]   (default: ..\web\index.html)
+param([string]$Source = (Join-Path $PSScriptRoot "..\web\index.html"))
 $dest = Join-Path $PSScriptRoot 'app\src\main\assets\index.html'
 $h = [IO.File]::ReadAllText($Source) -replace "`r`n", "`n"
 $fontLinks = '<link rel="preconnect" href="https://fonts.googleapis.com">' + "`n" +
