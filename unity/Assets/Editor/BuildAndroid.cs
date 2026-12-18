@@ -148,8 +148,8 @@ namespace EightLimbs.EditorTools
             PlayerSettings.companyName = "EightLimbs";
             PlayerSettings.productName = "Eight Limbs 3D";
             PlayerSettings.SetApplicationIdentifier(nb, "com.eightlimbs.muaythai3d");
-            PlayerSettings.bundleVersion = "1.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "1.3";
+            PlayerSettings.Android.bundleVersionCode = 13;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

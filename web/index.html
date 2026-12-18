@@ -469,12 +469,57 @@ const tmpV=new T.Vector3();
 function crowdFlash(){const p=crowd.spots[(Math.random()*crowd.spots.length)|0];tmpV.set(p.x,p.y+.9,p.z);flash(tmpV,rnd(.5,.9),.12)}
 
 /* ---------------- audio ---------------- */
-const SC=[392,440,494,587,659,784,880,988];
-const A={ctx:null,on:true,mus:false,ni:3,
+/* Rock fight music: the same 16-bar, 150 BPM loop as the Unreal version (palm-muted riff, open-chord
+   chorus with a lead melody, bass and drums), rendered once into a looping buffer. */
+function rockTrack(SR){
+  const beat=60/150,bars=16,ln=Math.floor(bars*4*beat*SR);
+  const drums=new Float32Array(ln),gtr=new Float32Array(ln),bass=new Float32Array(ln),lead=new Float32Array(ln);
+  let seed=150;const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296,nz=()=>rnd()*2-1;
+  const at=b=>Math.floor(b*beat*SR);
+  const svf=()=>{let low=0,band=0;return(x,fc,q)=>{const f=2*Math.sin(Math.PI*Math.min(fc,SR/6)/SR);low+=f*band;const hi=x-low-q*band;band+=f*hi;return hi}};
+  const blep=(t,dt)=>{if(t<dt){t/=dt;return t+t-t*t-1}if(t>1-dt){t=(t-1)/dt;return t*t+t+t+1}return 0};
+  const kick=(b,g=.9)=>{let ph=0;for(let i=0,n=.3*SR;i<n;i++){const t=i/SR;ph+=2*Math.PI*(45+95*Math.exp(-t*30))/SR;drums[(at(b)+i)%ln]+=(Math.sin(ph)*Math.exp(-t*9)+(t<.004?nz()*.3:0))*g}};
+  const snare=(b,g=.55)=>{const f=svf();let ph=0;for(let i=0,n=.25*SR;i<n;i++){const t=i/SR,hi=f(nz(),1800,1);ph+=2*Math.PI*185/SR;drums[(at(b)+i)%ln]+=(hi*.8*Math.exp(-t*16)+Math.sin(ph)*.6*Math.exp(-t*30))*g}};
+  const hat=(b,g=.12,dur=.05)=>{const f=svf();for(let i=0,n=dur*4*SR;i<n;i++){const t=i/SR;drums[(at(b)+i)%ln]+=f(nz(),7500,.8)*g*Math.exp(-t/dur)}};
+  const crash=(b,g=.22)=>{const f=svf();for(let i=0,n=1.6*SR;i<n;i++){const t=i/SR;drums[(at(b)+i)%ln]+=f(nz(),4200,.6)*g*Math.exp(-t*2.2)*Math.min(1,t*300)}};
+  // detuned sawtooths through a tanh overdrive and a two-pole low-pass: a distorted guitar
+  const voice=(buf,b,dur,fs,gain,drive,cut,decay,rel=.04)=>{const ph=fs.map(()=>rnd());let l1=0,l2=0;const a=1-Math.exp(-2*Math.PI*cut/SR),n=Math.floor((dur+rel)*SR);
+    for(let i=0;i<n;i++){const t=i/SR;let x=0;for(let k=0;k<fs.length;k++){const dt=fs[k]/SR;ph[k]+=dt;if(ph[k]>=1)ph[k]-=1;x+=2*ph[k]-1-blep(ph[k],dt)}
+      x=Math.tanh(x*drive/fs.length);l1+=(x-l1)*a;l2+=(l1-l2)*a;let env=Math.min(1,t*500)*Math.exp(-t*decay);if(t>dur)env*=Math.max(0,1-(t-dur)/rel);buf[(at(b)+i)%ln]+=l2*gain*env}};
+  const power=r=>[1,1.4983,2].flatMap(m=>[r*m*.997,r*m*1.003]);
+  const bassNote=(b,r)=>voice(bass,b,beat*.45,[r/2,r/2*1.002],.42,1.6,420,3,.03);
+  const E2=82.41,G2=98,A2=110,B2=123.47,C3=130.81,D3=146.83;
+  // verse riff (bars 0-7): palm-muted eighths with an open hit on each bar
+  [E2,E2,C3,D3,E2,E2,[G2,A2],B2].forEach((ch,bar)=>{const rs=Array.isArray(ch)?ch:[ch,ch];
+    for(let e=0;e<8;e++){const r=rs[e>>2],bb=bar*4+e*.5;
+      if((e===0)||(e===4&&rs[0]!==rs[1]))voice(gtr,bb,beat*.9,power(r),.32,7,2600,2);
+      else if(e!==5)voice(gtr,bb,beat*.3,power(r).slice(0,4),.3,6,900,14,.02);
+      bassNote(bb,r)}});
+  // chorus (bars 8-15): ringing power chords
+  [E2,C3,G2,D3,E2,C3,A2,B2].forEach((r,k)=>{const b0=(8+k)*4;voice(gtr,b0,beat*2.4,power(r),.34,8,3200,.7);voice(gtr,b0+2.5,beat*1.4,power(r),.3,8,3200,1);
+    for(let e=0;e<8;e++)bassNote(b0+e*.5,r)});
+  // lead melody over the chorus (E minor pentatonic): [beat, beats, Hz]
+  const E4=329.63,G4=392,A4=440,B4=493.88,D5=587.33,E5=659.26;
+  [[0,2,B4],[2,1,A4],[3,1,G4],[4,3,E4],[7,1,G4],[8,2,D5],[10,1,B4],[11,1,A4],[12,4,A4],[16,2,B4],[18,1,D5],[19,1,E5],[20,2,E5],[22,1,D5],[23,1,B4],[24,2,A4],[26,1,G4],[27,1,A4],[28,4,B4]].forEach(([bt,lb,fq])=>{
+    const n=Math.floor((lb*beat+.05)*SR),ph=[rnd(),rnd()],a=1-Math.exp(-2*Math.PI*2400/SR);let lp=0;
+    for(let i=0;i<n;i++){const t=i/SR,v=1+.006*Math.sin(2*Math.PI*5.5*t)*Math.min(1,t*3);let x=0;
+      [.998,1.002].forEach((d,k)=>{const dt=fq*d*v/SR;ph[k]=(ph[k]+dt)%1;x+=2*ph[k]-1-blep(ph[k],dt)});
+      lp+=(Math.tanh(x*3)-lp)*a;lead[(at(32+bt)+i)%ln]+=lp*.2*Math.min(1,t*200)*(1-Math.max(0,(t-lb*beat)/.05))*(.85+.15*Math.exp(-t*4))}});
+  // drums, with a snare fill into the loop on the last bar
+  for(let bar=0;bar<bars;bar++){const b0=bar*4,ch=bar>=8;
+    if(bar===0||bar===8||(ch&&bar%2===0))crash(b0);
+    (ch?[0,1.5,2,2.5]:[0,2,2.5]).forEach(k=>kick(b0+k));
+    if(bar===15){snare(b0+1);snare(b0+2);for(let k=0;k<4;k++)snare(b0+3+k*.25,.3+.1*k)}
+    else{snare(b0+1);snare(b0+3);for(let e=0;e<8;e++)hat(b0+e*.5,e%2?.09:.14,ch?.07:.04)}}
+  const out=new Float32Array(ln);let pk=1e-6;
+  for(let i=0;i<ln;i++){out[i]=drums[i]*.75+gtr[i]*.55+bass[i]*.6+lead[i]*.8;pk=Math.max(pk,Math.abs(out[i]))}
+  for(let i=0;i<ln;i++)out[i]=Math.tanh(out[i]/pk*1.3)*.9;
+  return out}
+const A={ctx:null,on:true,mus:false,rate:1,off:0,
   init(){if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return}
     try{const C=window.AudioContext||window.webkitAudioContext;const c=this.ctx=new C();
       this.m=c.createGain();this.m.gain.value=this.on?.9:0;this.m.connect(c.destination);
-      this.mg=c.createGain();this.mg.gain.value=.55;this.mg.connect(this.m);
+      this.mg=c.createGain();this.mg.gain.value=.32;this.mg.connect(this.m);
       const nb=this.nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
       const s=c.createBufferSource();s.buffer=nb;s.loop=true;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=650;f.Q.value=.5;
       const g=this.crowd=c.createGain();g.gain.value=.035;s.connect(f);f.connect(g);g.connect(this.m);s.start();
@@ -487,18 +532,12 @@ const A={ctx:null,on:true,mus:false,ni:3,
   bell(n){if(!this.ctx)return;for(let k=0;k<n;k++){const t=this.ctx.currentTime+k*.32;[1,2.4,3.9,5.6].forEach((r,i)=>this.tone(t,2.2-i*.4,'sine',720*r,0,.2/(i+1)))}},
   cheer(v){if(this.crowd)this.crowd.gain.setTargetAtTime(.035+Math.min(.3,v*.22),this.ctx.currentTime,.12)},
   set(on){this.on=on;if(this.m)this.m.gain.value=on?.9:0},
-  music(on,tempo){if(!this.ctx)return;if(tempo)this.tempo=tempo;if(on===this.mus)return;this.mus=on;clearInterval(this.iv);if(on){this.next=this.ctx.currentTime+.1;this.step=0;this.iv=setInterval(()=>this.sched(),60)}},
-  sched(){const c=this.ctx,spb=60/(this.tempo||140)/2;
-    while(this.next<c.currentTime+.25){const s=this.step%16,t=this.next;
-      if(s%4===0)this.noise(t,.28,'highpass',5200,1,.1,0,this.mg);else if(s%4===2)this.noise(t,.05,'highpass',7000,1,.06,0,this.mg);
-      if([0,6,10].includes(s))this.tone(t,.18,'sine',95,58,.45,this.mg);else if([3,11,14].includes(s))this.tone(t,.1,'sine',190,150,.25,this.mg);
-      if(s%2===0||Math.random()<.35){this.ni=clamp(this.ni+((Math.random()*5)|0)-2,0,SC.length-1);if(Math.random()<.85)this.pi(t,SC[this.ni],spb*(s%2?1:1.9))}
-      this.next+=spb;this.step++}},
-  pi(t,f,d){const c=this.ctx,o=c.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f*.97,t);o.frequency.linearRampToValueAtTime(f,t+.05);
-    const v=c.createOscillator();v.frequency.value=6;const vg=c.createGain();vg.gain.value=f*.012;v.connect(vg);vg.connect(o.frequency);
-    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1700;lp.Q.value=2;const g=c.createGain();
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055,t+.03);g.gain.setValueAtTime(.055,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d);
-    o.connect(lp);lp.connect(g);g.connect(this.mg);o.start(t);v.start(t);o.stop(t+d+.03);v.stop(t+d+.03)}
+  // rock loop: rendered on first use, played from where it was paused; rate rises a little each round
+  music(on,rate){if(!this.ctx)return;if(rate)this.rate=rate;if(on===this.mus){if(on&&this.src)this.src.playbackRate.value=this.rate;return}this.mus=on;const c=this.ctx;
+    if(on){if(!this.rock){const d=rockTrack(32000);this.rock=c.createBuffer(1,d.length,32000);this.rock.getChannelData(0).set(d)}
+      const s=this.src=c.createBufferSource();s.buffer=this.rock;s.loop=true;s.playbackRate.value=this.rate;s.connect(this.mg);s.start(c.currentTime+.05,this.off);this.t0=c.currentTime+.05-this.off/this.rate}
+    else if(this.src){this.off=((c.currentTime-this.t0)*this.rate)%this.rock.duration;if(!(this.off>0))this.off=0;this.src.stop();this.src=null}},
+  restartMusic(){this.off=0}
 };
 function vib(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 
@@ -660,7 +699,7 @@ function newMatch(){A.init();
   $('menu').hidden=true;$('over').hidden=true;showPlay(true);hudPips();startRound()}
 function startRound(){place();
   if(round>1)for(const f of[P1,P2]){f.hp=Math.min(100,f.hp+25);f.lag=f.hp}
-  timer=ROUND_T;state='intro';stT=0;$('rnd').textContent='Round '+round+' of 3';banner('Round '+round);A.music(true,130+round*12)}
+  timer=ROUND_T;state='intro';stT=0;$('rnd').textContent='Round '+round+' of 3';banner('Round '+round);if(round===1)A.restartMusic();A.music(true,1+(round-1)*.03)}
 function endRound(){state='rend';stT=0;
   const d=P1.hp-P2.hp;
   if(Math.abs(d)<1){banner('Even round')}else if(d>0){wins[0]++;banner('Your round')}else{wins[1]++;banner('Blue round')}

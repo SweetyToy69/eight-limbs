@@ -2,6 +2,17 @@
 
 Each version's APKs are on the repository's **Releases** page.
 
+## 1.3 (2026-12-18)
+
+WebView version (`EightLimbs-WebView-v1.3.apk`), plus the Unity code.
+
+- **Rock music everywhere:** the web game, the WebView app and the Unity version now play the same rock track as the Unreal game. It replaces their old pi-and-drum music. In the web game the track is rendered once, the first time a fight starts, and keeps its place when you pause.
+- The music speeds up slightly each round, as in Unreal.
+- The WebView app and Unity version also get the Lead Kick / Rear Kick buttons from 1.1.
+- The WebView app's version is 1.3 (version code 13).
+- No Unity APK in this release: it couldn't be built without a Unity license on the build machine. The code is updated and compiles, and the Unity build settings say version 1.3 (version code 13).
+- The Unreal version is unchanged; use `EightLimbs-Unreal-v1.2-arm64.apk`.
+
 ## 1.2 (2026-12-18)
 
 Unreal version (`EightLimbs-Unreal-v1.2-arm64.apk`).

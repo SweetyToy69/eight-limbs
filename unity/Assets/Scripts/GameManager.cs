@@ -347,7 +347,7 @@ namespace EightLimbs
             if (round > 1) foreach (var f in new[] { P1, P2 }) { f.hp = Mathf.Min(100, f.hp + 25); f.lag = f.hp; }
             timer = ROUND_T; state = GState.Intro; stT = 0;
             Banner("Round " + round);
-            musicSrc.pitch = (130f + round * 12f) / 140f;
+            musicSrc.pitch = 1f + (round - 1) * .03f; // the rock track drives a little harder each round
             if (!musicSrc.isPlaying) musicSrc.Play();
         }
 
