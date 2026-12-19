@@ -8,6 +8,8 @@
 *.jpg binary
 *.wav binary
 *.jar binary
+*.fbx binary
+*.glb binary
 
 # Windows scripts keep CRLF, shell scripts keep LF
 *.bat text eol=crlf

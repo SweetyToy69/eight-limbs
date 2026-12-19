@@ -17,6 +17,8 @@ enum class EAct : uint8 { None, Punch, Kick, Teep, Knee, Elbow, KickL };
 struct FELAssets
 {
 	USkeletalMesh* Mesh = nullptr;
+	USkeletalMesh* Warrior = nullptr; // the player's sculpted fighter (FELLook::Model 1)
+	USkeletalMesh* Rival = nullptr;   // the opponent's sculpted fighter (FELLook::Model 2)
 	UMaterialInterface* FighterMat = nullptr;
 	UMaterialInterface* SolidMat = nullptr;
 	UAnimSequence* Idle = nullptr;
@@ -55,6 +57,11 @@ public:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USkeletalMeshComponent> Body;
 
+	/** The sculpted fighter model, when the look uses one. Body is hidden and keeps animating; each frame the
+	 *  model's bones take the same rotations as Body's bones of the same name (SyncModel). */
+	UPROPERTY()
+	TObjectPtr<class UPoseableMeshComponent> Model;
+
 	UPROPERTY()
 	TArray<TObjectPtr<UProceduralMeshComponent>> Gear;
 
@@ -88,6 +95,11 @@ public:
 
 private:
 	FTransform RefCS(FName Bone) const;
+	void SyncModel();
+	TArray<int32> ModelLead, ModelParent; // per model bone: Body's bone of the same name, and the model's parent bone
+	TArray<FTransform> ModelRef;          // the model's reference pose in component space
+	TArray<FTransform> LeadRef;           // Body's reference pose in component space
+	TArray<FQuat> ModelAlign;             // per model bone: turns it to point the way Body's bone points at rest
 	/** Nose, brow ridge, eyes, eyelids, ears and lips on Manny's smooth head. */
 	void BuildFace(const FELLook& L, const FELAssets& A);
 	FELBodyPose Guard() const;

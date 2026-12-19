@@ -2,6 +2,16 @@
 
 Each version's APKs are on the repository's **Releases** page.
 
+## 1.5 (2026-12-19)
+
+Unreal version (`EightLimbs-Unreal-v1.5-arm64.apk`). The web, WebView and Unity versions keep their fighters.
+
+- **New player fighter:** a sculpted 3D model made with Meshy from the four-view reference picture: spiky hair, a rope mongkhon headband and prajioud armbands, hand wraps, ankle wraps and navy shorts with Thai lettering. It is `unreal/Art/Warrior.fbx`, imported as `/Game/Fighter/SKM_Warrior`.
+- **New rival:** one sculpted opponent for all three levels (Lek, Kraisorn and Iron Shin Phet keep their names and fighting styles): a shaved head, a beard and a scar, a blue rope headband and armbands, black hand wraps, white ankle wraps and blue shorts with gold มวยไทย lettering. Meshy made the model from a generated picture. It came without a skeleton, so `unreal/Art/tools/rig_rival.py` fits the mannequin's bones to it and weights the mesh; its output is `unreal/Art/Rival.glb`.
+- **How the models move:** both models follow the mannequin's animation bone by bone each frame. Each bone's rotation is turned to match the model's own rest pose, so the guard, strikes, blocks and knockouts work as before.
+- `Scripts/setup_assets.py` imports both models (`make_warrior`, `make_rival`).
+- Version 1.5 (version code 15) for the Unreal app. It installs over every earlier version.
+
 ## 1.4 (2026-12-18)
 
 Unreal (`EightLimbs-Unreal-v1.4-arm64.apk`) and WebView (`EightLimbs-WebView-v1.4.apk`) versions.

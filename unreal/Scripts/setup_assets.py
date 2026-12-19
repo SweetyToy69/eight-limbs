@@ -190,15 +190,58 @@ float3 sh = lerp(Shorts.rgb, Trim.rgb, max(max(band, hem), slit));
 float2 q = float2(frac(P.x / 6.0) - 0.5, (P.z - 103.0) / 3.0);
 float dia = band * saturate((0.45 - (abs(q.x) * 1.6 + abs(q.y))) * 6.0) * saturate((P.y - 4.0) / 2.0) * saturate((12.0 - ax) / 2.0);
 sh = lerp(sh, Shorts.rgb, dia);
+if (Style > 0.5)
+{
+    // traditional kit: red side panels edged in gold, a red waistband with a ribbed gold stripe and a
+    // black label, and gold lettering with scrolls across the front (the Letters texture)
+    float2 tq = float2(ax - 10.0, P.y - 2.5);
+    float sd = tq.x * 0.75 - abs(tq.y);
+    float side = saturate(sd / 0.5) * (1.0 - band);
+    float edge = saturate(1.0 - abs(sd) / 0.45) * (1.0 - band);
+    sh = lerp(Shorts.rgb, Panel.rgb, side);
+    sh = lerp(sh, Trim.rgb, max(edge, hem));
+    float stripe = saturate((P.z - 101.4) / 0.3) * saturate((104.6 - P.z) / 0.3);
+    float rib = 0.82 + 0.18 * sin(P.z * 9.0);
+    float3 wb = lerp(Panel.rgb, Trim.rgb * rib, stripe);
+    float label = saturate((4.6 - ax) / 0.2) * saturate((P.z - 100.6) / 0.2) * saturate((105.4 - P.z) / 0.2) * saturate((P.y - 6.0) / 1.0);
+    float lrim = label * (1.0 - saturate((4.2 - ax) / 0.2) * saturate((P.z - 101.0) / 0.2) * saturate((105.0 - P.z) / 0.2));
+    wb = lerp(wb, float3(0.02, 0.02, 0.02), label);
+    wb = lerp(wb, Trim.rgb, lrim);
+    sh = lerp(sh, wb, band);
+    float2 luv = float2((P.x + 19.0) / 38.0, (98.5 - P.z) / 31.5);
+    float4 lt = Texture2DSample(Letters, LettersSampler, saturate(luv));
+    float front = saturate((P.y - 1.5) / 2.0) * (1.0 - band) * (1.0 - hem);
+    sh = lerp(sh, lt.rgb, lt.a * front);
+}
 c = lerp(c, sh, shorts);
 rough = lerp(rough, 0.3, shorts);
 // hands carry the glove colour where the glove mesh does not cover them
 float glove = saturate((ax - 42.0) / 1.5) * saturate((113.0 - P.z) / 1.5);
-c = lerp(c, Glove.rgb, glove);
-rough = lerp(rough, 0.4, glove);
+if (Style > 0.5)
+{
+    // hand wraps instead: tape from mid-forearm over the hand to the knuckles, fingers bare
+    float3 hp = float3(ax - 47.8, P.y - 15.7, P.z - 104.5);
+    float hd = dot(hp, float3(0.505, 0.663, -0.558));
+    glove = saturate((ax - 39.5) / 1.0) * saturate((117.0 - P.z) / 1.0) * saturate((9.6 - hd) / 0.5);
+    float tape = 0.86 + 0.14 * saturate(abs(frac((P.z * 0.8 + P.y * 0.6 + ax * 0.3) * 0.9) - 0.5) * 4.0);
+    c = lerp(c, Glove.rgb * tape * (0.94 + 0.12 * n[2]), glove);
+    rough = lerp(rough, 0.85, glove);
+}
+else
+{
+    c = lerp(c, Glove.rgb, glove);
+    rough = lerp(rough, 0.4, glove);
+}
 // ankle wraps (toes stay bare)
 float ank = saturate((P.z - 4.5) / 1.0) * saturate((19.0 - P.z) / 1.0) * saturate((6.0 - P.y) / 1.5);
-c = lerp(c, Ankle.rgb, ank);
+float3 ac = Ankle.rgb;
+if (Style > 0.5)
+{
+    // wrapped tape with a red edge at the top
+    ac *= 0.88 + 0.12 * saturate(abs(frac((P.z * 0.9 + P.y * 0.5 + ax * 0.4) * 0.8) - 0.5) * 4.0);
+    ac = lerp(ac, Panel.rgb, saturate((P.z - 17.0) / 0.3) * saturate((18.8 - P.z) / 0.3));
+}
+c = lerp(c, ac, ank);
 rough = lerp(rough, 0.8, ank);
 // close-cropped hair: hairline slopes from the brow down to the nape, ragged with the hair grain
 float hl = 174.5 - (8.0 - P.y) * 0.95 + (n[2] - 0.5) * 0.8;
@@ -217,6 +260,28 @@ return float4(c, saturate(rough));
 '''
 
 
+def make_letters():
+    """Imports the gold lettering and scrolls for the front of the player's shorts (Scripts/shorts_letters.png)."""
+    src = os.path.abspath(os.path.join(unreal.Paths.project_dir(), 'Scripts', 'shorts_letters.png'))
+    t = unreal.AssetImportTask()
+    t.set_editor_property('filename', src)
+    t.set_editor_property('destination_path', '/Game/EL')
+    t.set_editor_property('destination_name', 'T_ShortsLetters')
+    t.set_editor_property('automated', True)
+    t.set_editor_property('replace_existing', True)
+    t.set_editor_property('save', False)
+    AT.import_asset_tasks([t])
+    tex = unreal.load_asset('/Game/EL/T_ShortsLetters')
+    if tex is None:
+        raise RuntimeError('lettering import failed: ' + src)
+    tex.set_editor_property('srgb', True)
+    tex.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP)
+    tex.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
+    EAL.save_loaded_asset(tex)
+    log('texture T_ShortsLetters')
+    return tex
+
+
 def make_fighter():
     m = fresh('M_Fighter', '/Game/EL', unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property('used_with_skeletal_mesh', True)
@@ -232,8 +297,9 @@ def make_fighter():
         connect(pos, '', interp, '')
     names = [('SkinColor', 'Skin', (0.52, 0.32, 0.2, 1)), ('ShortsColor', 'Shorts', (0.6, 0.02, 0.03, 1)),
              ('TrimColor', 'Trim', (0.9, 0.5, 0.05, 1)), ('GloveColor', 'Glove', (0.5, 0.01, 0.02, 1)),
-             ('HairColor', 'Hair', (0.01, 0.008, 0.006, 1)), ('AnkleColor', 'Ankle', (0.9, 0.88, 0.85, 1))]
-    c = custom(m, -500, 0, FIGHTER_CODE, ['P', 'Skin', 'Shorts', 'Trim', 'Glove', 'Hair', 'Ankle', 'Wet', 'Tattoo'],
+             ('HairColor', 'Hair', (0.01, 0.008, 0.006, 1)), ('AnkleColor', 'Ankle', (0.9, 0.88, 0.85, 1)),
+             ('PanelColor', 'Panel', (0.45, 0.005, 0.01, 1))]
+    c = custom(m, -500, 0, FIGHTER_CODE, ['P', 'Skin', 'Shorts', 'Trim', 'Glove', 'Hair', 'Ankle', 'Wet', 'Tattoo', 'Panel', 'Style', 'Letters'],
                unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     connect(interp, '', c, 'P')
     y = -100
@@ -242,6 +308,9 @@ def make_fighter():
         y += 110
     connect(sparam(m, 'Wet', -1000, y, .2), '', c, 'Wet')
     connect(sparam(m, 'Tattoo', -1000, y + 110, 0.0), '', c, 'Tattoo')
+    connect(sparam(m, 'Style', -1000, y + 220, 0.0), '', c, 'Style')
+    letters = expr(m, unreal.MaterialExpressionTextureObjectParameter, -1000, y + 330, parameter_name='Letters', texture=make_letters())
+    connect(letters, '', c, 'Letters')
     rgb = expr(m, unreal.MaterialExpressionComponentMask, -200, -60, r=True, g=True, b=True, a=False)
     alpha = expr(m, unreal.MaterialExpressionComponentMask, -200, 60, r=False, g=False, b=False, a=True)
     connect(c, '', rgb, '')
@@ -569,6 +638,61 @@ def make_logo():
     log('texture T_Logo')
 
 
+def make_warrior():
+    """Imports the player's fighter (Art/Warrior.fbx, made with Meshy from the reference picture and rigged
+    with UE5 Mannequin bone names) as /Game/Fighter/SKM_Warrior. It has its own skeleton; in the game it
+    follows the hidden, animated mannequin bone by bone (AELFighter::Init)."""
+    src = os.path.abspath(os.path.join(unreal.Paths.project_dir(), 'Art', 'Warrior.fbx'))
+    ui = unreal.FbxImportUI()
+    ui.set_editor_property('import_mesh', True)
+    ui.set_editor_property('import_as_skeletal', True)
+    ui.set_editor_property('mesh_type_to_import', unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    ui.set_editor_property('import_materials', True)
+    ui.set_editor_property('import_textures', True)
+    ui.set_editor_property('import_animations', False)
+    t = unreal.AssetImportTask()
+    t.set_editor_property('filename', src)
+    t.set_editor_property('destination_path', '/Game/Fighter')
+    t.set_editor_property('destination_name', 'SKM_Warrior')
+    t.set_editor_property('automated', True)
+    t.set_editor_property('replace_existing', True)
+    t.set_editor_property('save', False)
+    t.set_editor_property('options', ui)
+    AT.import_asset_tasks([t])
+    paths = list(t.get_editor_property('imported_object_paths'))
+    if not any(p.endswith('SKM_Warrior') for p in paths):
+        raise RuntimeError('warrior import failed: ' + src)
+    for p in paths:
+        EAL.save_loaded_asset(unreal.load_asset(p))
+    log('mesh SKM_Warrior (%d assets)' % len(paths))
+
+
+def make_rival():
+    """Imports the opponent (Art/Rival.glb: made with Meshy from a generated picture, rigged with the
+    mannequin's bone names by Art/tools/rig_rival.py) as /Game/Fighter/SKM_Rival."""
+    src = os.path.abspath(os.path.join(unreal.Paths.project_dir(), 'Art', 'Rival.glb'))
+    t = unreal.AssetImportTask()
+    t.set_editor_property('filename', src)
+    t.set_editor_property('destination_path', '/Game/Fighter/Rival')
+    t.set_editor_property('automated', True)
+    t.set_editor_property('replace_existing', True)
+    t.set_editor_property('save', False)
+    AT.import_asset_tasks([t])
+    paths = list(t.get_editor_property('imported_object_paths'))
+    mesh = None
+    for p in paths:
+        a = unreal.load_asset(p)
+        log('rival asset ' + p + ' ' + a.get_class().get_name())
+        if isinstance(a, unreal.SkeletalMesh):
+            mesh = a
+    if mesh is None:
+        raise RuntimeError('rival import made no skeletal mesh: ' + src)
+    for p in paths:
+        EAL.save_loaded_asset(unreal.load_asset(p))
+    b = mesh.get_bounds()
+    log('mesh %s bounds %s %s' % (mesh.get_path_name(), b.origin, b.box_extent))
+
+
 def make_level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     path = '/Game/Maps/Arena'
@@ -586,5 +710,7 @@ for fn in (make_solid, make_unlit, make_add, make_fighter):
     log('material ' + mat.get_name())
 make_sounds()
 make_logo()
+make_warrior()
+make_rival()
 make_level()
 log('DONE')

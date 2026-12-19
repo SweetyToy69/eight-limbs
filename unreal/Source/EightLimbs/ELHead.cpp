@@ -268,5 +268,41 @@ FELHead FELHead::Build()
 			H.Skin.Append(FELMesh::Sphere(12, 8), FTransform(FQuat::Identity, FVector((K.W + .1f) * S, Yc - .1f, Z - 2.4f), FVector(.5f, .9f, .85f)));
 		}
 	}
+
+	// short spiky hair on top: tufts standing up from the crown and swept slightly back, longer towards the top
+	{
+		auto Hash = [](int32 A, int32 B) { uint32 X = (uint32)A * 73856093u ^ (uint32)B * 19349663u; X ^= X >> 13; X *= 0x5bd1e995u; X ^= X >> 15; return (X & 0xffff) / 65535.f; };
+		const FVector Centre(0.f, 1.5f, 171.f);
+		int32 Row = 0;
+		for (float Z = 175.f; Z < 180.7f; Z += .85f, ++Row)
+		{
+			const FHeadKey K = Key(Z);
+			const int32 Num = FMath::Max(4, FMath::RoundToInt(PI * (K.W + (K.Yf - K.Yb) * .5f) / 1.15f));
+			for (int32 I = 0; I < Num; ++I)
+			{
+				const float Ta = (I + .5f * (Row & 1) + .4f * (Hash(Row, I) - .5f)) / Num * 2.f * PI - PI;
+				const float Zj = Z + .5f * (Hash(I, Row + 7) - .5f);
+				FVector P, N;
+				BasePoint(Ta, Zj, P, N);
+				// keep to the hairline painted by the skin material, so the front edge stays clean
+				if (Zj < 174.5f - (8.f - P.Y) * .95f + .9f) continue;
+				const FVector Up = (P - Centre).GetSafeNormal();
+				const float Top = Ss(175.f, 180.5f, Zj);
+				FVector D = (Up * .7f + FVector(0.f, -.25f, .9f) + FVector(Hash(I, Row + 3) - .5f, Hash(I, Row + 5) - .5f, 0.f) * .35f).GetSafeNormal();
+				const float L = (1.5f + 1.6f * Top) * (.8f + .4f * Hash(Row + 11, I));
+				const FVector B = P - Up * .3f;
+				const FVector Bend = FVector(0.f, -.12f, 0.f) * L;
+				H.Hair.Append(FELMesh::Tube({ B, B + D * L * .5f, B + D * L + Bend }, { .5f, .26f, 0.f }, 5));
+			}
+		}
+		// the very top of the crown
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const float A = I / 6.f * 2.f * PI;
+			const FVector B(FMath::Cos(A) * 1.2f, 1.f + FMath::Sin(A) * 1.4f, 180.4f);
+			const FVector D = FVector(FMath::Cos(A) * .3f, -.35f + FMath::Sin(A) * .3f, 1.f).GetSafeNormal();
+			H.Hair.Append(FELMesh::Tube({ B, B + D * 1.4f, B + D * 2.6f + FVector(0.f, -.6f, -.2f) }, { .6f, .35f, 0.f }, 5));
+		}
+	}
 	return H;
 }

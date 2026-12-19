@@ -22,6 +22,12 @@ struct FELLook
 {
 	uint32 Skin, Shorts, Trim, Glove, Band, Mong, Hair, Ankle;
 	bool bTattoo = false;
+	/** Non-zero: the traditional kit. Rope mongkhon and prajioud, hand wraps instead of gloves,
+	 *  shorts with side panels of this colour and gold lettering, and a short spiky haircut. */
+	uint32 Panel = 0;
+	/** A sculpted fighter model, which brings its own face, hair, kit and wraps: 0 none (the mannequin with
+	 *  the gear built in code), 1 the player's (SKM_Warrior), 2 the rival's (Rival). */
+	uint8 Model = 0;
 };
 
 struct FELDiff

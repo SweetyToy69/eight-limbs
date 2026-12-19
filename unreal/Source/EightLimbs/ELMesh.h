@@ -24,6 +24,12 @@ struct FELMesh
 	static FELMesh Plane(float W, float H);
 	/** Flat ring facing +Z. */
 	static FELMesh Annulus(float R0, float R1, int32 Seg);
+	/** Tube along a path, radius R per point (0 closes an end to a point). */
+	static FELMesh Tube(const TArray<FVector>& Path, const TArray<float>& R, int32 Sides);
+	/** Three-strand twisted rope along a path; Lay is the length of one full twist. */
+	static FELMesh Rope(const TArray<FVector>& Path, float R, float Lay);
+	/** Frayed rope end: Count thin strands from Root fanning out along Dir. */
+	static FELMesh Tassel(const FVector& Root, const FVector& Dir, float Len, float Spread, int32 Count, float R);
 
 	FELMesh& Append(const FELMesh& O, const FTransform& X = FTransform::Identity);
 	/** Orients every triangle so that its winding agrees with its vertex normals. */

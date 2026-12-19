@@ -1,5 +1,6 @@
 #include "ELFighter.h"
 
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "ELHead.h"
 #include "ELMesh.h"
@@ -89,7 +90,65 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 	SkinMID->SetVectorParameterValue(TEXT("AnkleColor"), EL::Hex(L.Ankle));
 	SkinMID->SetScalarParameterValue(TEXT("Tattoo"), L.bTattoo ? 1.f : 0.f);
 	SkinMID->SetScalarParameterValue(TEXT("Wet"), .15f);
+	SkinMID->SetScalarParameterValue(TEXT("Style"), L.Panel ? 1.f : 0.f);
+	if (L.Panel) SkinMID->SetVectorParameterValue(TEXT("PanelColor"), EL::Hex(L.Panel));
 	for (int32 I = 0; I < Body->GetNumMaterials(); ++I) Body->SetMaterial(I, SkinMID);
+
+	USkeletalMesh* const ModelMesh = L.Model == 1 ? A.Warrior : L.Model == 2 ? A.Rival : nullptr;
+	if (ModelMesh)
+	{
+		// The sculpted fighter replaces the mannequin and all the gear built below. Its skeleton uses the
+		// mannequin's bone names, so it follows the hidden, animated mannequin bone by bone.
+		if (!Model)
+		{
+			Model = NewObject<UPoseableMeshComponent>(this);
+			Model->SetupAttachment(Body);
+			Model->RegisterComponent();
+		}
+		Model->SetSkinnedAssetAndUpdate(ModelMesh);
+		Model->SetCastShadow(true);
+		auto CS = [](const FReferenceSkeleton& RS)
+		{
+			TArray<FTransform> Out;
+			for (int32 I = 0; I < RS.GetNum(); ++I)
+			{
+				const int32 P = RS.GetParentIndex(I);
+				Out.Add(P == INDEX_NONE ? RS.GetRefBonePose()[I] : RS.GetRefBonePose()[I] * Out[P]);
+			}
+			return Out;
+		};
+		const FReferenceSkeleton& MS = ModelMesh->GetRefSkeleton();
+		const FReferenceSkeleton& LS = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
+		ModelRef = CS(MS);
+		LeadRef = CS(LS);
+		ModelLead.Reset(); ModelParent.Reset();
+		for (int32 I = 0; I < MS.GetNum(); ++I)
+		{
+			ModelLead.Add(LS.FindBoneIndex(MS.GetBoneName(I)));
+			ModelParent.Add(MS.GetParentIndex(I));
+		}
+		// The two rest poses differ (the model's arms hang at another angle), so each bone first turns to
+		// point along Body's bone of the same name, towards its first child that both skeletons share.
+		ModelAlign.Init(FQuat::Identity, MS.GetNum());
+		for (int32 I = 0; I < MS.GetNum(); ++I)
+		{
+			if (ModelParent[I] != INDEX_NONE) ModelAlign[I] = ModelAlign[ModelParent[I]];
+			if (ModelLead[I] == INDEX_NONE) continue;
+			for (int32 C = I + 1; C < MS.GetNum(); ++C)
+			{
+				if (ModelParent[C] != I || ModelLead[C] == INDEX_NONE) continue;
+				const FVector Dm = (ModelRef[C].GetLocation() - ModelRef[I].GetLocation()).GetSafeNormal();
+				const FVector Dl = (LeadRef[ModelLead[C]].GetLocation() - LeadRef[ModelLead[I]].GetLocation()).GetSafeNormal();
+				if (!Dm.IsZero() && !Dl.IsZero()) ModelAlign[I] = FQuat::FindBetweenNormals(Dm, Dl);
+				break;
+			}
+		}
+		Body->SetVisibility(false, false);
+		Body->SetCastShadow(false);
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		ResetState();
+		return;
+	}
 
 	auto Solid = [&](uint32 Hex, float Rough)
 	{
@@ -113,7 +172,7 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 	};
 
 	// Boxing gloves: a padded fist over the hand, with a cuff over the wrist.
-	for (int32 S = 0; S < 2; ++S)
+	for (int32 S = 0; S < 2 && !L.Panel; ++S)
 	{
 		const FName Hand = S == 0 ? TEXT("hand_l") : TEXT("hand_r");
 		const FName Mid = S == 0 ? TEXT("middle_01_l") : TEXT("middle_01_r");
@@ -133,7 +192,57 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 		(S == 0 ? GloveL : GloveR) = C;
 	}
 
+	// Hand wraps (the traditional kit): the skin material paints the tape over the hand and lower forearm;
+	// these add the thick layers over the knuckles and around the wrist.
+	for (int32 S = 0; S < 2 && L.Panel; ++S)
+	{
+		const FName Hand = S == 0 ? TEXT("hand_l") : TEXT("hand_r");
+		const FName Mid = S == 0 ? TEXT("middle_01_l") : TEXT("middle_01_r");
+		const FName Lower = S == 0 ? TEXT("lowerarm_l") : TEXT("lowerarm_r");
+		const FVector H = RefCS(Hand).GetLocation(), M = RefCS(Mid).GetLocation(), E = RefCS(Lower).GetLocation();
+		const FVector Dir = (M - H).GetSafeNormal();
+		const FVector Out = FVector(S == 0 ? 1.f : -1.f, 0.f, 0.f);
+		const FTransform Frame(FRotationMatrix::MakeFromXZ(Dir, Out).ToQuat(), H);
+		FELMesh W;
+		W.Append(FELMesh::Sphere(18, 12), FTransform(FQuat::Identity, FVector(5.6f, 0.f, 0.f), FVector(4.4f, 4.7f, 2.7f)));
+		UProceduralMeshComponent* C = Make(W, Hand, Frame, L.Glove, .85f);
+		(S == 0 ? GloveL : GloveR) = C;
+		// wrist and forearm: overlapping turns of tape, thickest at the wrist
+		const FVector Fa = (E - H).GetSafeNormal();
+		FELMesh Sleeve;
+		for (int32 K = 0; K < 5; ++K)
+		{
+			const float Z0 = -1.f + K * 2.1f, Rr = 3.15f + K * .22f;
+			Sleeve.Append(FELMesh::Lathe(20, false, { Rr - .1, Z0, Rr + .25, Z0 + .5, Rr + .3, Z0 + 1.9, Rr + .05, Z0 + 2.5 }));
+		}
+		Make(Sleeve, Hand, FTransform(FRotationMatrix::MakeFromZ(Fa).ToQuat(), H), L.Glove, .85f);
+	}
+
 	// Mongkhon: the sacred headband, worn around the crown with a short tail at the back.
+	if (L.Panel)
+	{
+		// the traditional kit: a twisted rope crown with a long double tail hanging down the back, frayed at the end
+		const FVector Axis = FVector(0.f, -FMath::Sin(FMath::DegreesToRadians(16.f)), FMath::Cos(FMath::DegreesToRadians(16.f)));
+		const FTransform Frame(FRotationMatrix::MakeFromZX(Axis, FVector(1.f, 0.f, 0.f)).ToQuat(), FVector(0.f, 1.5f, 172.5f));
+		TArray<FVector> Ring;
+		for (int32 I = 0; I <= 64; ++I)
+		{
+			const float A = -HALF_PI + I / 64.f * 2.f * PI; // starts and ends at the back, where the tail hides the seam
+			Ring.Add(Frame.TransformPosition(FVector(FMath::Cos(A) * 10.4f * .86f, FMath::Sin(A) * 10.4f, 0.f)));
+		}
+		FELMesh Rope = FELMesh::Rope(Ring, 1.6f, 4.5f);
+		const FVector Back = Frame.TransformPosition(FVector(0.f, -10.6f, 0.f));
+		for (int32 K = -1; K <= 1; K += 2)
+		{
+			const float X = K * 1.1f;
+			TArray<FVector> Tail = { Back + FVector(X, 0.f, 0.f), Back + FVector(X * .9f, -1.7f, -2.6f), Back + FVector(X * .6f, -2.7f, -7.f),
+				Back + FVector(X * .4f, -2.6f, -12.f), Back + FVector(X * .3f, -2.1f, -16.5f) };
+			Rope.Append(FELMesh::Rope(Tail, 1.15f, 3.5f));
+			Rope.Append(FELMesh::Tassel(Tail.Last(), FVector(K * .15f, -.2f, -1.f), 7.5f, 1.3f, 14, .26f));
+		}
+		Make(Rope, TEXT("neck_02"), FTransform::Identity, L.Mong, .8f); // the head bone is hidden (see BuildFace)
+	}
+	else
 	{
 		const FVector Axis = FVector(0.f, -FMath::Sin(FMath::DegreesToRadians(16.f)), FMath::Cos(FMath::DegreesToRadians(16.f)));
 		const FTransform Frame(FRotationMatrix::MakeFromZX(Axis, FVector(1.f, 0.f, 0.f)).ToQuat(), FVector(0.f, 1.5f, 172.5f));
@@ -147,6 +256,33 @@ void AELFighter::Init(const FELLook& L, bool bInPlayer, const FELAssets& A)
 	// Prajioud: armbands tied around the upper arms.
 	for (int32 S = 0; S < 2; ++S)
 	{
+		if (L.Panel)
+		{
+			// a rope band with its knotted end hanging from the outside of the arm
+			const FName Upper = S == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r");
+			const FName Lower = S == 0 ? TEXT("lowerarm_l") : TEXT("lowerarm_r");
+			const FVector U = RefCS(Upper).GetLocation(), Lw = RefCS(Lower).GetLocation();
+			const FVector Dir = (Lw - U).GetSafeNormal();
+			const FVector C = FMath::Lerp(U, Lw, .3);
+			const FVector X = (FVector(0.f, 1.f, 0.f) - Dir * Dir.Y).GetSafeNormal(), Y = FVector::CrossProduct(Dir, X);
+			const float R = 5.3f;
+			TArray<FVector> Ring;
+			for (int32 I = 0; I <= 40; ++I)
+			{
+				const float A = I / 40.f * 2.f * PI;
+				Ring.Add(C + (X * FMath::Cos(A) + Y * FMath::Sin(A)) * R);
+			}
+			FELMesh Band = FELMesh::Rope(Ring, 1.05f, 3.2f);
+			FVector O = FVector(S == 0 ? 1.f : -1.f, 0.f, 0.f);
+			O = (O - Dir * FVector::DotProduct(O, Dir)).GetSafeNormal();
+			const FVector K0 = C + O * (R + .4f), Dn(0.f, 0.f, -1.f);
+			Band.Append(FELMesh::Sphere(10, 8), FTransform(FQuat::Identity, K0, FVector(1.5f)));
+			TArray<FVector> Tail = { K0, K0 + O * .8f + Dn * 2.f, K0 + O * 1.f + Dn * 5.f, K0 + O * .8f + Dn * 7.5f };
+			Band.Append(FELMesh::Rope(Tail, .85f, 2.8f));
+			Band.Append(FELMesh::Tassel(Tail.Last(), Dn + O * .15f, 4.5f, .9f, 10, .2f));
+			Make(Band, Upper, FTransform::Identity, L.Band, .8f);
+			continue;
+		}
 		const FName Upper = S == 0 ? TEXT("upperarm_l") : TEXT("upperarm_r");
 		const FName Lower = S == 0 ? TEXT("lowerarm_l") : TEXT("lowerarm_r");
 		const FVector U = RefCS(Upper).GetLocation(), Lw = RefCS(Lower).GetLocation();
@@ -169,9 +305,39 @@ void AELFighter::ResetState()
 	bPoseInit = false;
 }
 
+void AELFighter::SyncModel()
+{
+	// Retarget Body's pose onto the model: every bone turns by the same amount (relative to the reference
+	// pose, in component space) as Body's bone of that name, around the model's own joints. The joints that
+	// differ between the two skeletons (arm angles, proportions) stay the model's own.
+	if (!Model || ModelRef.Num() != Model->BoneSpaceTransforms.Num() || ModelAlign.Num() != ModelRef.Num()) return;
+	const TArray<FTransform>& Lead = Body->GetComponentSpaceTransforms();
+	const int32 N = ModelRef.Num();
+	TArray<FTransform> Out;
+	TArray<FQuat> Delta;
+	Out.SetNum(N);
+	Delta.SetNum(N);
+	for (int32 I = 0; I < N; ++I)
+	{
+		const int32 L = ModelLead[I], Pa = ModelParent[I];
+		const bool bLead = L != INDEX_NONE && Lead.IsValidIndex(L);
+		Delta[I] = bLead ? Lead[L].GetRotation() * LeadRef[L].GetRotation().Inverse() : (Pa == INDEX_NONE ? FQuat::Identity : Delta[Pa]);
+		FVector Pos;
+		if (Pa == INDEX_NONE) Pos = ModelRef[I].GetLocation();
+		else if (ModelLead[Pa] == INDEX_NONE && bLead) // the pelvis: it moves with Body's pelvis
+			Pos = ModelRef[I].GetLocation() + (Lead[L].GetLocation() - LeadRef[L].GetLocation());
+		else Pos = Out[Pa].GetLocation() + (Delta[Pa] * ModelAlign[Pa]).RotateVector(ModelRef[I].GetLocation() - ModelRef[Pa].GetLocation());
+		Out[I] = FTransform((Delta[I] * ModelAlign[I] * ModelRef[I].GetRotation()).GetNormalized(), Pos, ModelRef[I].GetScale3D());
+	}
+	for (int32 I = 0; I < N; ++I)
+		Model->BoneSpaceTransforms[I] = ModelParent[I] == INDEX_NONE ? Out[I] : Out[I].GetRelativeTransform(Out[ModelParent[I]]);
+	Model->MarkRefreshTransformDirty();
+}
+
 void AELFighter::Place()
 {
 	SetActorLocationAndRotation(FVector(P.X, P.Y, 0.f), FRotator(0.f, FMath::RadiansToDegrees(Face), 0.f));
+	SyncModel();
 }
 
 void AELFighter::SetWet(float W)
@@ -256,6 +422,7 @@ void AELFighter::BuildFace(const FELLook& L, const FELAssets& A)
 	Eyes->SetMaterial(1, Solid(0x3a2414, .1f));
 	Pupils.Upload(Eyes, 2);
 	Eyes->SetMaterial(2, Solid(0x050404, .05f));
+	if (L.Panel) Attach(Head.Hair, Solid(L.Hair, .7f)); // the traditional kit's short spiky cut
 }
 
 // ------------------------------------------------------------------ poses

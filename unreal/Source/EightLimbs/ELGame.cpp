@@ -62,6 +62,8 @@ void AELGame::LoadAssets()
 {
 	FA.Mesh = Load<USkeletalMesh>(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
 	FA.FighterMat = Load<UMaterialInterface>(TEXT("/Game/EL/M_Fighter.M_Fighter"));
+	FA.Warrior = Load<USkeletalMesh>(TEXT("/Game/Fighter/SKM_Warrior.SKM_Warrior"));
+	FA.Rival = Load<USkeletalMesh>(TEXT("/Game/Fighter/Rival/Rival/SkeletalMeshes/Rival.Rival"));
 	FA.SolidMat = Load<UMaterialInterface>(TEXT("/Game/EL/M_Solid.M_Solid"));
 	FA.Idle = Load<UAnimSequence>(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle"));
 	const TCHAR* Walks[8] = { TEXT("Fwd"), TEXT("Fwd_Right"), TEXT("Right"), TEXT("Bwd_Right"), TEXT("Bwd"), TEXT("Bwd_Left"), TEXT("Left"), TEXT("Fwd_Left") };
@@ -1132,13 +1134,13 @@ void AELGame::Shot(const FString& Name)
 	UE_LOG(LogTemp, Display, TEXT("[EightLimbs] shot %s  P1 hp %.0f  P2 hp %.0f  dist %.0f"), *Name, P1->Hp, P2->Hp, (P2->P - P1->P).Size());
 }
 
-void AELGame::TestFocus(AELFighter* F, bool bFace)
+void AELGame::TestFocus(AELFighter* F, bool bFace, float Yaw)
 {
 	bTestCam = true;
 	// arms up (the victory pose) so the gloves do not hide the face
 	P1->bWin = F == P1 && bFace;
 	P2->bWin = F == P2 && bFace;
-	const FVector2D F2 = F->Forward();
+	const FVector2D F2 = F->Forward().GetRotated(Yaw);
 	const FVector Fwd(F2.X, F2.Y, 0.f), Right(-F2.Y, F2.X, 0.f);
 	if (bFace)
 	{
@@ -1172,7 +1174,16 @@ void AELGame::AutoTest(float Dt)
 		if (TestT > 6.2f) Shot(TEXT("01c-face-player"));
 		if (TestT > 6.5f) TestFocus(P2, false);
 		if (TestT > 7.8f) Shot(TEXT("01d-body"));
-		if (TestT > 8.1f) { bTestCam = false; P1->bWin = P2->bWin = false; TestStep++; TestT = 0.f; }
+		// the player's kit from the front, the side and the back
+		if (TestT > 8.1f && TestT < 9.6f) TestFocus(P1, false, 20.f);
+		if (TestT > 9.3f) Shot(TEXT("01e-player-front"));
+		if (TestT > 9.6f && TestT < 11.1f) TestFocus(P1, false, 100.f);
+		if (TestT > 10.8f) Shot(TEXT("01f-player-side"));
+		if (TestT > 11.1f && TestT < 12.6f) TestFocus(P1, false, 200.f);
+		if (TestT > 12.3f) Shot(TEXT("01g-player-back"));
+		if (TestT > 12.6f && TestT < 14.1f) TestFocus(P1, true, 35.f);
+		if (TestT > 13.8f) Shot(TEXT("01h-player-head"));
+		if (TestT > 14.1f) { bTestCam = false; P1->bWin = P2->bWin = false; TestStep++; TestT = 0.f; }
 		break;
 	case 1:
 		if (TestT > .5f) { Diff = 2; SetCpu(Diff); NewMatch(); TestStep++; TestT = 0.f; }

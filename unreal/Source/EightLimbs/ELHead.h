@@ -14,6 +14,7 @@
 struct FELHead
 {
 	FELMesh Skin;          // head, neck and ears
+	FELMesh Hair;          // short spikes over the crown (the skin material paints the cropped hair below them)
 	FVector EyeCentre[2];  // eyeball centres, left then right
 	float EyeRadius = 1.2f;
 

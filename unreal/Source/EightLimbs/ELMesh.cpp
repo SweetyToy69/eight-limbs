@@ -83,6 +83,102 @@ FELMesh FELMesh::Torus(float R, float Tube, int32 Seg, int32 TubeSeg)
 	return M.Finish();
 }
 
+namespace
+{
+	/** Tangents and parallel-transported normals along a path. */
+	void PathFrames(const TArray<FVector>& P, TArray<FVector>& T, TArray<FVector>& N)
+	{
+		const int32 Num = P.Num();
+		T.SetNum(Num); N.SetNum(Num);
+		for (int32 I = 0; I < Num; ++I) T[I] = (P[FMath::Min(I + 1, Num - 1)] - P[FMath::Max(I - 1, 0)]).GetSafeNormal();
+		FVector Ref = FMath::Abs(T[0].Z) < .9f ? FVector::UpVector : FVector::ForwardVector;
+		for (int32 I = 0; I < Num; ++I)
+		{
+			Ref = (Ref - T[I] * FVector::DotProduct(Ref, T[I])).GetSafeNormal();
+			N[I] = Ref;
+		}
+	}
+}
+
+FELMesh FELMesh::Tube(const TArray<FVector>& Path, const TArray<float>& R, int32 Sides)
+{
+	FELMesh M;
+	TArray<FVector> T, N;
+	PathFrames(Path, T, N);
+	for (int32 I = 0; I < Path.Num(); ++I)
+	{
+		const FVector B = FVector::CrossProduct(T[I], N[I]);
+		for (int32 J = 0; J <= Sides; ++J)
+		{
+			const float A = (float)J / Sides * 2.f * PI;
+			const FVector D = N[I] * FMath::Cos(A) + B * FMath::Sin(A);
+			M.V.Add(Path[I] + D * R[I]);
+			M.N.Add(D);
+			M.UV.Add(FVector2D((float)J / Sides, (float)I / FMath::Max(1, Path.Num() - 1)));
+		}
+	}
+	for (int32 I = 0; I + 1 < Path.Num(); ++I)
+		for (int32 J = 0; J < Sides; ++J)
+		{
+			const int32 A = I * (Sides + 1) + J, B = A + Sides + 1;
+			M.T.Append({ A, B, A + 1, A + 1, B, B + 1 });
+		}
+	return M.Finish();
+}
+
+FELMesh FELMesh::Rope(const TArray<FVector>& Path, float R, float Lay)
+{
+	TArray<FVector> T, N;
+	PathFrames(Path, T, N);
+	FELMesh M;
+	float S = 0.f;
+	TArray<float> Len;
+	for (int32 I = 0; I < Path.Num(); ++I)
+	{
+		if (I > 0) S += (Path[I] - Path[I - 1]).Size();
+		Len.Add(S);
+	}
+	for (int32 K = 0; K < 3; ++K)
+	{
+		TArray<FVector> P;
+		TArray<float> Rad;
+		for (int32 I = 0; I < Path.Num(); ++I)
+		{
+			const float A = K * 2.f * PI / 3.f + Len[I] / Lay * 2.f * PI;
+			const FVector B = FVector::CrossProduct(T[I], N[I]);
+			P.Add(Path[I] + (N[I] * FMath::Cos(A) + B * FMath::Sin(A)) * R * .48f);
+			Rad.Add(R * .56f);
+		}
+		M.Append(Tube(P, Rad, 7));
+	}
+	return M;
+}
+
+FELMesh FELMesh::Tassel(const FVector& Root, const FVector& Dir, float Len, float Spread, int32 Count, float R)
+{
+	FELMesh M;
+	const FVector D = Dir.GetSafeNormal();
+	const FVector A = FVector::CrossProduct(D, FMath::Abs(D.Z) < .9f ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal();
+	const FVector B = FVector::CrossProduct(D, A);
+	for (int32 K = 0; K < Count; ++K)
+	{
+		const float Ang = K * 2.39996f; // golden angle, so the strands spread evenly
+		const float Rr = Spread * FMath::Sqrt((K + .5f) / Count);
+		const FVector Off = (A * FMath::Cos(Ang) + B * FMath::Sin(Ang)) * Rr;
+		const float L = Len * (.8f + .2f * FMath::Frac(K * .618f));
+		TArray<FVector> P;
+		TArray<float> Rad;
+		for (int32 I = 0; I <= 5; ++I)
+		{
+			const float T = I / 5.f;
+			P.Add(Root + Off * (.3f + .7f * T) + D * L * T);
+			Rad.Add(I == 5 ? 0.f : R * (1.f - .5f * T));
+		}
+		M.Append(Tube(P, Rad, 5));
+	}
+	return M;
+}
+
 FELMesh FELMesh::Box()
 {
 	FELMesh M;
