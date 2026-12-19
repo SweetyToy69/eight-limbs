@@ -15,6 +15,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "ELText.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
@@ -94,6 +95,10 @@ void AELGame::LoadAssets()
 		FTypeface& TF = F->GetMutableInternalCompositeFont().DefaultTypeface;
 		TF.Fonts.Reset();
 		TF.AppendFont(TEXT("Regular"), FontDir / File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		// Thai letters come from Noto Sans Thai (Anton and Barlow have none)
+		FCompositeSubFont& Thai = F->GetMutableInternalCompositeFont().SubTypefaces.AddDefaulted_GetRef();
+		Thai.CharacterRanges.Add(FInt32Range(0x0E00, 0x0E80));
+		Thai.Typeface.AppendFont(TEXT("Regular"), FontDir / TEXT("NotoSansThai-Regular.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
 		return F;
 	};
 	AntonF = MakeFont(TEXT("Anton"), TEXT("Anton.ttf"));
@@ -180,6 +185,9 @@ void AELGame::LoadPrefs()
 	GConfig->GetInt(PrefSection, TEXT("W"), RecW, GGameUserSettingsIni);
 	GConfig->GetInt(PrefSection, TEXT("L"), RecL, GGameUserSettingsIni);
 	GConfig->GetInt(PrefSection, TEXT("D"), RecD, GGameUserSettingsIni);
+	GConfig->GetInt(PrefSection, TEXT("Lang"), EL::Lang, GGameUserSettingsIni);
+	if (FParse::Param(FCommandLine::Get(), TEXT("thai"))) EL::Lang = 1;
+	EL::Lang = FMath::Clamp(EL::Lang, 0, 1);
 }
 
 void AELGame::SavePrefs()
@@ -189,6 +197,8 @@ void AELGame::SavePrefs()
 	GConfig->SetInt(PrefSection, TEXT("W"), RecW, GGameUserSettingsIni);
 	GConfig->SetInt(PrefSection, TEXT("L"), RecL, GGameUserSettingsIni);
 	GConfig->SetInt(PrefSection, TEXT("D"), RecD, GGameUserSettingsIni);
+	if (!FParse::Param(FCommandLine::Get(), TEXT("thai"))) // -thai (for tests) shows Thai without saving it
+		GConfig->SetInt(PrefSection, TEXT("Lang"), EL::Lang, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -291,8 +301,8 @@ void AELGame::Resolve(AELFighter* F, AELFighter* O, const FELMove& M, float Dist
 	Cheer += M.Dmg / 22.f;
 	if (F->bPlayer)
 	{
-		if (bCounter) Pop(TEXT("Counter"));
-		else if (F->Combo >= 3) Pop(FString::Printf(TEXT("%d hit combo"), F->Combo));
+		if (bCounter) Pop(EL::Tr(TEXT("Counter")));
+		else if (F->Combo >= 3) Pop(EL::Trf(TEXT("{0} hit combo"), { F->Combo }));
 	}
 	if (O->Hp <= 0.f) { O->Hp = 0.f; DoKO(O, F); }
 }
@@ -444,7 +454,7 @@ void AELGame::StartRound()
 	if (RoundNo > 1)
 		for (AELFighter* F : { P1.Get(), P2.Get() }) { F->Hp = FMath::Min(100.f, F->Hp + 25.f); F->Lag = F->Hp; }
 	Timer = EL::RoundTime; State = EGState::Intro; StT = 0.f;
-	Banner(FString::Printf(TEXT("Round %d"), RoundNo));
+	Banner(EL::Trf(TEXT("Round {0}"), { RoundNo }));
 	if (MusicAC)
 	{
 		// the rock track drives a little harder each round, without changing key noticeably
@@ -459,9 +469,9 @@ void AELGame::EndRound()
 {
 	State = EGState::RoundEnd; StT = 0.f;
 	const float D = P1->Hp - P2->Hp;
-	if (FMath::Abs(D) < 1.f) Banner(TEXT("Even round"));
-	else if (D > 0.f) { Wins[0]++; Banner(TEXT("Your round")); }
-	else { Wins[1]++; Banner(TEXT("Blue round")); }
+	if (FMath::Abs(D) < 1.f) Banner(EL::Tr(TEXT("Even round")));
+	else if (D > 0.f) { Wins[0]++; Banner(EL::Tr(TEXT("Your round"))); }
+	else { Wins[1]++; Banner(EL::Tr(TEXT("Blue round"))); }
 	PlaySfx(SndBell, 1.f);
 }
 
@@ -469,7 +479,7 @@ void AELGame::DoKO(AELFighter* O, AELFighter* F)
 {
 	State = EGState::KO; StT = 0.f; O->bKO = true; O->KOT = 0.f; O->KOAnim = FMath::RandRange(0, 1); O->Mv = EMove::None;
 	KOBy = F; Slow = .3f; SlowT = 1.1f; Cheer = 3.f;
-	Banner(TEXT("KO!"), true);
+	Banner(EL::Tr(TEXT("KO!")), true);
 	for (int32 I = 0; I < 3; ++I) After(I * .32f, [this]() { PlaySfx(SndBell, 1.f); });
 	for (int32 I = 0; I < 10; ++I) After(I * .09f, [this]() { CrowdFlash(); });
 }
@@ -488,11 +498,11 @@ void AELGame::Finish(bool bKO)
 	if (Win > 0) P1->bWin = true; else if (Win < 0) P2->bWin = true;
 	if (Win > 0) RecW++; else if (Win < 0) RecL++; else RecD++;
 	SavePrefs();
-	ResultTitle = Win > 0 ? TEXT("You win") : Win < 0 ? TEXT("You lose") : TEXT("Draw");
+	ResultTitle = EL::Tr(Win > 0 ? TEXT("You win") : Win < 0 ? TEXT("You lose") : TEXT("Draw"));
 	bResultLose = Win < 0;
 	ResultLine = bKO
-		? FString::Printf(TEXT("%s in round %d against %s."), Win > 0 ? TEXT("Knockout") : TEXT("Knocked out"), RoundNo, EL::Diff(Diff).Name)
-		: FString::Printf(TEXT("Decision after %d rounds, rounds won %d to %d."), RoundNo, Wins[0], Wins[1]);
+		? EL::Trf(Win > 0 ? TEXT("Knockout in round {0} against {1}.") : TEXT("Knocked out in round {0} against {1}."), { RoundNo, EL::Tr(EL::Diff(Diff).Name) })
+		: EL::Trf(TEXT("Decision after {0} rounds, rounds won {1} to {2}."), { RoundNo, Wins[0], Wins[1] });
 	OverShowAt = Clock + 1.4f;
 }
 
@@ -500,7 +510,7 @@ void AELGame::Flow(float Dt)
 {
 	if (State == EGState::Intro)
 	{
-		if (StT > 1.3f && StT - Dt <= 1.3f) { Banner(TEXT("Fight!")); PlaySfx(SndBell, 1.f); }
+		if (StT > 1.3f && StT - Dt <= 1.3f) { Banner(EL::Tr(TEXT("Fight!"))); PlaySfx(SndBell, 1.f); }
 		if (StT > 1.6f) State = EGState::Fight;
 	}
 	else if (State == EGState::Fight)
@@ -863,9 +873,32 @@ void AELGame::Text(const FString& S, bool bAnton, float Size, float X, float Y, 
 
 float AELGame::TextWrap(const FString& S, bool bAnton, float Size, float X, float Y, float W, int32 Align, const FLinearColor& Col, float LineH)
 {
-	TArray<FString> Words;
-	S.ParseIntoArray(Words, TEXT(" "));
+	TArray<FString> Parts;
+	S.ParseIntoArray(Parts, TEXT(" "));
 	const FSlateFontInfo F = Font(bAnton, Size);
+	// Thai writes words together, so a run wider than the line is broken between letters: never before
+	// a vowel or tone mark written above or below, and never after a vowel written before its consonant
+	auto Mark = [](TCHAR C) { return C == 0x0E31 || (C >= 0x0E34 && C <= 0x0E3A) || (C >= 0x0E47 && C <= 0x0E4E); };
+	auto Lead = [](TCHAR C) { return C >= 0x0E40 && C <= 0x0E44; };
+	TArray<FString> Words;
+	for (const FString& P : Parts)
+	{
+		FString Rest = P;
+		while (Rest.Len() > 1 && Measure(Rest, F).X > W * Sc)
+		{
+			int32 Cut = 0;
+			for (int32 I = 1; I < Rest.Len(); ++I)
+			{
+				if (Mark(Rest[I]) || Lead(Rest[I - 1])) continue;
+				if (Measure(Rest.Left(I), F).X > W * Sc) break;
+				Cut = I;
+			}
+			if (Cut <= 0) break;
+			Words.Add(Rest.Left(Cut));
+			Rest.RightChopInline(Cut);
+		}
+		Words.Add(Rest);
+	}
 	FString Line;
 	for (const FString& Wd : Words)
 	{
@@ -946,38 +979,48 @@ void AELGame::DrawMenu()
 		Img(X + 2.f, Y + 8.f, 64.f, 64.f, TRound, FLinearColor(0.f, 0.f, 0.f, .35f));
 		Img(X, Y + 4.f, 64.f, 64.f, TLogo, FLinearColor::White);
 	}
-	Text(TEXT("Fight night at the stadium"), false, 15.f, LX, Y, PW, 0, EL::Hex(0xff7565), 1.f); Y += 22.f;
+	Text(EL::Tr(TEXT("Fight night at the stadium")), false, 15.f, LX, Y, PW, 0, EL::Hex(0xff7565), 1.f); Y += 22.f;
 	Text(TEXT("Eight Limbs"), true, 58.f, LX, Y - 6.f, PW, 0, Gold, 4.f, EL::Hex(0x5a0810)); Y += 70.f;
-	Y = TextWrap(TEXT("3D Muay Thai. Punch, kick, knee and elbow your way through three rounds against the blue corner."), false, 14.5f, X, Y, PW, 0, EL::Hex(0xeadcc8), 19.f) + 12.f;
-	Text(TEXT("Opponent"), false, 13.f, X, Y, PW, 0, Muted, 0.f); Y += 18.f;
+	Y = TextWrap(EL::Tr(TEXT("3D Muay Thai. Punch, kick, knee and elbow your way through three rounds against the blue corner.")), false, 14.5f, X, Y, PW, 0, EL::Hex(0xeadcc8), 19.f) + 12.f;
+	Text(EL::Tr(TEXT("Opponent")), false, 13.f, X, Y, PW, 0, Muted, 0.f); Y += 18.f;
 	const float BW = (PW - 12.f) / 3.f;
 	for (int32 I = 0; I < 3; ++I)
 	{
 		const bool bOn = I == Diff;
-		if (Button(X + I * (BW + 6.f), Y, BW, 42.f, EL::Diff(I).Label, bOn ? FLinearColor(.95f, .7f, .16f, .55f) : FLinearColor(1.f, 1.f, 1.f, .12f)))
+		if (Button(X + I * (BW + 6.f), Y, BW, 42.f, EL::Tr(EL::Diff(I).Label), bOn ? FLinearColor(.95f, .7f, .16f, .55f) : FLinearColor(1.f, 1.f, 1.f, .12f)))
 		{
 			Diff = I; SavePrefs(); SetCpu(Diff);
 		}
 	}
 	Y += 50.f;
-	if (Button(X, Y, PW, 54.f, TEXT("Fight"), Red, true)) NewMatch();
+	if (Button(X, Y, PW, 54.f, EL::Tr(TEXT("Fight")), Red, true)) NewMatch();
 	Y += 62.f;
-	if (Button(X, Y, 130.f, 40.f, bSound ? TEXT("Sound: on") : TEXT("Sound: off"), FLinearColor(0.f, 0.f, 0.f, .45f))) ToggleSound();
-	if (Button(X + 138.f, Y, 140.f, 40.f, bShowHelp ? TEXT("Close help") : TEXT("How to fight"), FLinearColor(0.f, 0.f, 0.f, .45f))) bShowHelp = !bShowHelp;
+	if (Button(X, Y, 130.f, 40.f, EL::Tr(bSound ? TEXT("Sound: on") : TEXT("Sound: off")), FLinearColor(0.f, 0.f, 0.f, .45f))) ToggleSound();
+	if (Button(X + 138.f, Y, 140.f, 40.f, EL::Tr(bShowHelp ? TEXT("Close help") : TEXT("How to fight")), FLinearColor(0.f, 0.f, 0.f, .45f))) bShowHelp = !bShowHelp;
+	// language setting: English | Thai, each name written in its own language
+	const float LW = (PW - 286.f - 4.f) / 2.f;
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FString Name = I == 0 ? FString(TEXT("English")) : FString(TEXT("\u0E44\u0E17\u0E22"));
+		if (Button(X + 286.f + I * (LW + 4.f), Y, LW, 40.f, Name, EL::Lang == I ? FLinearColor(.95f, .7f, .16f, .55f) : FLinearColor(0.f, 0.f, 0.f, .45f)) && EL::Lang != I)
+		{
+			EL::Lang = I; SavePrefs(); SetCpu(Diff); // the rival's name is shown in the new language
+		}
+	}
 	Y += 48.f;
 	const int32 N = RecW + RecL + RecD;
-	const FString Rec = N > 0
-		? FString::Printf(TEXT("Your record: %d %s, %d %s%s."), RecW, RecW == 1 ? TEXT("win") : TEXT("wins"), RecL, RecL == 1 ? TEXT("loss") : TEXT("losses"),
-			RecD > 0 ? *FString::Printf(TEXT(", %d %s"), RecD, RecD == 1 ? TEXT("draw") : TEXT("draws")) : TEXT(""))
-		: FString(TEXT("Best played with your phone held sideways."));
+	const FString Rec = N <= 0 ? EL::Tr(TEXT("Best played with your phone held sideways."))
+		: RecD > 0 ? EL::Trf(TEXT("Your record: {0} won, {1} lost, {2} drawn."), { RecW, RecL, RecD })
+		: EL::Trf(TEXT("Your record: {0} won, {1} lost."), { RecW, RecL });
 	Text(Rec, false, 13.f, X, Y, PW, 0, Muted, 0.f);
 	if (bShowHelp) DrawHelp();
 }
 
 void AELGame::DrawHelp()
 {
-	const float W = FMath::Min(430.f, VW - 40.f), H = 304.f;
-	float X = FMath::Max(VW * .5f + 10.f, VW - W - 20.f), Y = (VH - H) / 2.f;
+	const float W = FMath::Min(430.f, VW - 40.f), H = 326.f;
+	// right half of the screen where it fits (wide phones), else as far right as it goes (16:9)
+	float X = FMath::Min(FMath::Max(VW * .5f + 10.f, VW - W - 20.f), VW - W - 12.f), Y = (VH - H) / 2.f;
 	if (VW < VH) { X = (VW - W) / 2.f; Y = 20.f; }
 	Round(X, Y, W, H, FLinearColor(.11f, .075f, .06f, .96f), 12.f);
 	const TCHAR* Rows[7][2] =
@@ -993,19 +1036,20 @@ void AELGame::DrawHelp()
 	float YY = Y + 16.f;
 	for (int32 I = 0; I < 7; ++I)
 	{
-		Text(Rows[I][0], true, 16.f, X + 16.f, YY, 96.f, 0, Ink, 0.f);
-		const float End = TextWrap(Rows[I][1], false, 14.f, X + 114.f, YY + 2.f, W - 130.f, 0, EL::Hex(0xeadcc8), 17.f);
+		Text(EL::Tr(Rows[I][0]), true, 16.f, X + 16.f, YY, 96.f, 0, Ink, 0.f);
+		const float End = TextWrap(EL::Tr(Rows[I][1]), false, 14.f, X + 114.f, YY + 2.f, W - 130.f, 0, EL::Hex(0xeadcc8), 17.f);
 		YY = FMath::Max(YY + 30.f, End + 8.f);
 	}
-	TextWrap(TEXT("Hitting them while they throw is a counter for extra damage. Strikes are weak when your blue stamina bar is empty."), false, 13.f, X + 16.f, YY + 2.f, W - 32.f, 0, Muted, 17.f);
+	TextWrap(EL::Tr(TEXT("Hitting them while they throw is a counter for extra damage. Strikes are weak when your blue stamina bar is empty.")), false, 13.f, X + 16.f, YY + 2.f, W - 32.f, 0, Muted, 17.f);
 }
 
 void AELGame::DrawHUDBars()
 {
 	const float Top = 8.f, L = 14.f, R = VW - 14.f, Mid = VW / 2.f, BW = Mid - 58.f - L;
-	const FString CpuName = EL::Diff(Diff).Name;
-	Text(TEXT("You"), true, 17.f, L, Top, BW, 0, Ink);
-	Pips(L + Measure(TEXT("You"), Font(true, 17.f)).X / Sc + 10.f, Top + 7.f, Wins[0]);
+	const FString CpuName = EL::Tr(EL::Diff(Diff).Name);
+	const FString You = EL::Tr(TEXT("You"));
+	Text(You, true, 17.f, L, Top, BW, 0, Ink);
+	Pips(L + Measure(You, Font(true, 17.f)).X / Sc + 10.f, Top + 7.f, Wins[0]);
 	Text(CpuName, true, 17.f, R - BW, Top, BW, 2, Ink);
 	Pips(R - Measure(CpuName, Font(true, 17.f)).X / Sc - 10.f - 24.f, Top + 7.f, Wins[1]);
 	Bar(L, Top + 27.f, BW, 14.f, P1, false);
@@ -1014,7 +1058,7 @@ void AELGame::DrawHUDBars()
 	Stam(R - BW * .78f, Top + 46.f, BW * .78f, 5.f, P2, true);
 	const bool bHot = Timer < 10.f && State == EGState::Fight;
 	Text(FString::FromInt(FMath::CeilToInt(Timer)), true, 38.f, Mid - 50.f, Top - 4.f, 100.f, 1, bHot ? EL::Hex(0xff5a4a) : Ink, 2.f);
-	Text(FString::Printf(TEXT("Round %d of 3"), RoundNo), false, 13.f, Mid - 70.f, Top + 42.f, 140.f, 1, EL::Hex(0xffd98a), 1.f);
+	Text(EL::Trf(TEXT("Round {0} of 3"), { RoundNo }), false, 13.f, Mid - 70.f, Top + 42.f, 140.f, 1, EL::Hex(0xffd98a), 1.f);
 	if (State != EGState::Paused && Button(Mid - 22.f, Top + 62.f, 44.f, 32.f, TEXT("II"), FLinearColor(0.f, 0.f, 0.f, .45f))) Pause();
 }
 
@@ -1085,10 +1129,10 @@ void AELGame::DrawResult()
 		const float RX = X + 16.f + I * (SW + 8.f), RY = Y + 112.f;
 		Round(RX, RY, SW, 62.f, FLinearColor(1.f, 1.f, 1.f, .07f), 9.f);
 		Text(Vals[I], true, 26.f, RX, RY + 4.f, SW, 1, FLinearColor::White, 0.f);
-		Text(Labs[I], false, 12.5f, RX, RY + 40.f, SW, 1, Muted, 0.f);
+		Text(EL::Tr(Labs[I]), false, 12.5f, RX, RY + 40.f, SW, 1, Muted, 0.f);
 	}
-	if (Button(X + 16.f, Y + 186.f, W - 32.f, 50.f, TEXT("Rematch"), Red, true)) NewMatch();
-	if (Button(X + W / 2.f - 80.f, Y + 242.f, 160.f, 38.f, TEXT("Change opponent"), FLinearColor(0.f, 0.f, 0.f, .45f))) ToMenu();
+	if (Button(X + 16.f, Y + 186.f, W - 32.f, 50.f, EL::Tr(TEXT("Rematch")), Red, true)) NewMatch();
+	if (Button(X + W / 2.f - 80.f, Y + 242.f, 160.f, 38.f, EL::Tr(TEXT("Change opponent")), FLinearColor(0.f, 0.f, 0.f, .45f))) ToMenu();
 }
 
 void AELGame::DrawPause()
@@ -1096,10 +1140,10 @@ void AELGame::DrawPause()
 	const float W = FMath::Min(360.f, VW - 32.f), H = 200.f, X = (VW - W) / 2.f, Y = (VH - H) / 2.f;
 	Fill(0.f, 0.f, VW, VH, FLinearColor(.055f, .035f, .03f, .55f));
 	Round(X, Y, W, H, FLinearColor(.11f, .075f, .06f, .95f), 12.f);
-	Text(TEXT("Paused"), true, 52.f, X, Y + 8.f, W, 1, Gold, 3.f);
-	if (Button(X + 20.f, Y + 80.f, W - 40.f, 50.f, TEXT("Resume"), Red, true)) Resume();
-	if (Button(X + 20.f, Y + 142.f, (W - 48.f) / 2.f, 40.f, bSound ? TEXT("Sound: on") : TEXT("Sound: off"), FLinearColor(0.f, 0.f, 0.f, .45f))) ToggleSound();
-	if (Button(X + 28.f + (W - 48.f) / 2.f, Y + 142.f, (W - 48.f) / 2.f, 40.f, TEXT("Quit fight"), FLinearColor(0.f, 0.f, 0.f, .45f))) ToMenu();
+	Text(EL::Tr(TEXT("Paused")), true, 52.f, X, Y + 8.f, W, 1, Gold, 3.f);
+	if (Button(X + 20.f, Y + 80.f, W - 40.f, 50.f, EL::Tr(TEXT("Resume")), Red, true)) Resume();
+	if (Button(X + 20.f, Y + 142.f, (W - 48.f) / 2.f, 40.f, EL::Tr(bSound ? TEXT("Sound: on") : TEXT("Sound: off")), FLinearColor(0.f, 0.f, 0.f, .45f))) ToggleSound();
+	if (Button(X + 28.f + (W - 48.f) / 2.f, Y + 142.f, (W - 48.f) / 2.f, 40.f, EL::Tr(TEXT("Quit fight")), FLinearColor(0.f, 0.f, 0.f, .45f))) ToMenu();
 }
 
 void AELGame::DrawTouch()
@@ -1120,7 +1164,7 @@ void AELGame::DrawTouch()
 		Img(B.C.X - R, B.C.Y - R + 4.f, R * 2.f, R * 2.f, TDisc, FLinearColor(0.f, 0.f, 0.f, .35f));
 		Img(B.C.X - R, B.C.Y - R, R * 2.f, R * 2.f, TDisc, Col);
 		Img(B.C.X - R, B.C.Y - R, R * 2.f, R * 2.f, TRing, FLinearColor(1.f, 1.f, 1.f, .55f));
-		Text(B.Label, true, B.R > 35.f ? 18.f : 14.f, B.C.X - R, B.C.Y - R, R * 2.f, 1, FLinearColor::White, 1.f, FLinearColor(0, 0, 0, -1), R * 2.f);
+		Text(EL::Tr(*B.Label), true, B.R > 35.f ? 18.f : 14.f, B.C.X - R, B.C.Y - R, R * 2.f, 1, FLinearColor::White, 1.f, FLinearColor(0, 0, 0, -1), R * 2.f);
 	}
 }
 
@@ -1167,6 +1211,8 @@ void AELGame::AutoTest(float Dt)
 	{
 	case 0:
 		// menu, then close-ups of both faces and a full-length look at the CPU fighter
+		if (TestT < 3.f) bShowHelp = TestT > 2.f && TestT < 2.8f;
+		if (TestT > 2.5f) Shot(TEXT("01a-help"));
 		if (TestT > 3.f) Shot(TEXT("01-menu"));
 		if (TestT > 3.3f && TestT < 4.9f) TestFocus(P2, true);
 		if (TestT > 4.6f) Shot(TEXT("01b-face-cpu"));
